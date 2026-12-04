@@ -140,17 +140,17 @@ class CardImageService
                 [$pillTxt, $pillW] = $this->pill($p);
                 $nameW = $cw - $pillW - 30;
                 $this->text($im, 34, $x, $y + 36, $ink, 'semibold', $this->fit($p['name'], 'semibold', 34, $nameW));
-                $this->text($im, 26, $x, $y + 74, $muted, 'regular', $this->fit($p['sets_label'], 'regular', 26, $cw - 8));
+                $this->text($im, 26, $x, $y + 72, $muted, 'regular', $this->fit($p['sets_label'], 'regular', 26, $cw - 8));
                 if (($p['detail_label'] ?? null) !== null) {
-                    $this->text($im, 25, $x, $y + 108, $faintText, 'regular', $this->fit($p['detail_label'], 'regular', 25, $cw - 8));
+                    $this->text($im, 25, $x, $y + 102, $faintText, 'regular', $this->fit($p['detail_label'], 'regular', 25, $cw - 8));
                 }
                 if ($pillTxt !== '') {
                     $this->rrect($im, self::W - $x - $pillW, $y + 2, self::W - $x, $y + 50, 24, $accent);
                     $this->text($im, 27, self::W - $x - $pillW / 2, $y + 37, $white, 'bold', $pillTxt, 'center');
                 }
-                $y += 122;
+                $y += 128;
                 if ($i < count($shown) - 1) {
-                    imagefilledrectangle($im, $x, $y - 9, self::W - $x, $y - 8, $faint);
+                    imagefilledrectangle($im, $x, $y - 13, self::W - $x, $y - 12, $faint);
                 }
             }
             if (count($perf) > count($shown)) {
