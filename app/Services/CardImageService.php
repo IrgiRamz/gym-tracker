@@ -445,38 +445,55 @@ class CardImageService
     }
 
     /**
-     * PNG TRANSPARAN ala Strava untuk ditempel di atas foto gym klien (1080x720, tanpa
-     * latar): brand + tanggal, nama + program, statistik sesi (durasi, sesi ke, gerakan),
-     * dan beban terberat hari itu. Tiga varian warna teks: putih (buat foto gelap),
-     * ink (buat foto terang), aksen (pink/navy sesuai gender). Semua teks ber-bayangan
-     * halus agar tetap terbaca di atas foto apa pun.
+     * PNG TRANSPARAN ala Strava untuk ditempel di atas foto gym klien (tanpa latar).
+     * Lima GAYA layout (digeser & dipilih klien di halaman kartu): klasik, besar,
+     * strip, daftar, story. Tiga WARNA teks: putih (foto gelap), ink (foto terang),
+     * aksen (pink/navy sesuai gender). Semua teks ber-bayangan halus agar tetap
+     * terbaca di atas foto apa pun.
      */
-    public function overlayPng(Schedule $schedule, string $warna = 'putih', int $sessionNo = 1, int $sessionTotal = 1): string
+    public function overlayPng(Schedule $schedule, string $warna = 'putih', int $sessionNo = 1, int $sessionTotal = 1, string $gaya = 'klasik'): string
     {
-        $client = $schedule->client;
-        $male = $client->gender === 'Pria';
+        return match ($gaya) {
+            'besar' => $this->overlayBesar($schedule, $warna, $sessionNo, $sessionTotal),
+            'strip' => $this->overlayStrip($schedule, $warna, $sessionNo, $sessionTotal),
+            'daftar' => $this->overlayDaftar($schedule, $warna, $sessionNo, $sessionTotal),
+            'story' => $this->overlayStory($schedule, $warna, $sessionNo, $sessionTotal),
+            default => $this->overlayKlasik($schedule, $warna, $sessionNo, $sessionTotal),
+        };
+    }
+
+    private function hexParts(string $hex): array
+    {
+        $hex = ltrim($hex, '#');
+        return [hexdec(substr($hex, 0, 2)), hexdec(substr($hex, 2, 2)), hexdec(substr($hex, 4, 2))];
+    }
+
+    /** Kanvas transparan + palet overlay: [gambar, warna teks, bayangan, garis samar]. */
+    private function overlayBase(int $W, int $H, string $warna, bool $male): array
+    {
         $main = match ($warna) {
             'ink' => '#172034',
             'aksen' => $male ? '#2563eb' : '#db2777',
             default => '#ffffff',
         };
-        $W = 1080;
-        $H = 720;
         $im = imagecreatetruecolor($W, $H);
         imagealphablending($im, false);
         imagesavealpha($im, true);
         imagefill($im, 0, 0, imagecolorallocatealpha($im, 0, 0, 0, 127));
         imagealphablending($im, true);
-
         $col = $this->rgb($im, $main);
         $shadow = $warna === 'ink'
             ? imagecolorallocatealpha($im, 255, 255, 255, 70)
             : imagecolorallocatealpha($im, 0, 0, 0, 70);
-        $x = 64;
-        $cw = $W - 2 * $x;
+        [$r, $g, $b] = $this->hexParts($main);
+        $line = imagecolorallocatealpha($im, $r, $g, $b, 84);
+        return [$im, $col, $shadow, $line];
+    }
 
-        // Teks + bayangan halus (digambar dua kali, bergeser 3px).
-        $t = function (float $size, float $tx, float $ty, string $weight, string $str, string $align = 'left') use ($im, $col, $shadow) {
+    /** Penulis teks overlay (digambar dua kali: bayangan + utama). */
+    private function overlayText($im, $col, $shadow): \Closure
+    {
+        return function (float $size, float $tx, float $ty, string $weight, string $str, string $align = 'left') use ($im, $col, $shadow) {
             $font = $this->fonts[$weight];
             $w = $this->textWidth($size, $weight, $str);
             $dx = $align === 'center' ? $tx - $w / 2 : ($align === 'right' ? $tx - $w : $tx);
@@ -484,19 +501,54 @@ class CardImageService
             imagettftext($im, $size, 0, (int) $dx, (int) $ty, $col, $font, $str);
             return $w;
         };
+    }
 
-        // Brand + tanggal
+    /** Kepala overlay: brand + tanggal + garis bawah. */
+    private function overlayHeader($im, \Closure $t, $col, Schedule $schedule, int $W, int $x): void
+    {
         $bw = $t(34, $x, 86, 'xbold', 'GYM TRACKER');
         $t(34, $x + $bw + 12, 86, 'semibold', 'by Neil');
         $t(26, $W - $x, 86, 'regular', $schedule->scheduled_date->translatedFormat('d F Y'), 'right');
         imagefilledrectangle($im, $x, 112, $W - $x, 117, $col);
+    }
 
-        // Nama + program
+    /** Gerakan berbeban terberat hari itu (null bila sesi serba timed/kosong). */
+    private function overlayTopLoad(Schedule $schedule): ?array
+    {
+        $top = null;
+        foreach ($schedule->normalizedPerformance() as $p) {
+            if (($p['kg'] ?? 0) > 0 && ($top === null || $p['kg'] > $top['kg'])) {
+                $top = $p;
+            }
+        }
+        return $top;
+    }
+
+    private function pngOut($im): string
+    {
+        ob_start();
+        imagepng($im);
+        $png = ob_get_clean();
+        imagedestroy($im);
+        return $png;
+    }
+
+    /** Gaya KLASIK (1080x720): kepala, nama + program, 3 statistik sebaris, beban terberat. */
+    private function overlayKlasik(Schedule $schedule, string $warna, int $sessionNo, int $sessionTotal): string
+    {
+        $client = $schedule->client;
+        $W = 1080;
+        $H = 720;
+        $x = 64;
+        $cw = $W - 2 * $x;
+        [$im, $col, $shadow] = $this->overlayBase($W, $H, $warna, $client->gender === 'Pria');
+        $t = $this->overlayText($im, $col, $shadow);
+        $this->overlayHeader($im, $t, $col, $schedule, $W, $x);
+
         $t(54, $x, 208, 'xbold', $this->fit($client->name, 'xbold', 54, $cw));
         $program = $schedule->program?->day_label ?? 'Latihan Bersama PT';
         $t(29, $x, 262, 'semibold', $this->fit($program, 'semibold', 29, $cw));
 
-        // Statistik sesi
         $perf = $schedule->normalizedPerformance();
         $stats = [
             [($schedule->duration_minutes ?? 0) . ' Menit', 'DURASI'],
@@ -514,27 +566,166 @@ class CardImageService
             $t(22, $bx + $bw3 / 2, 448, 'semibold', $lab, 'center');
         }
 
-        // Beban terberat hari itu (atau durasi terlama untuk gerakan timed)
-        $top = null;
-        foreach ($perf as $p) {
-            if (($p['kg'] ?? 0) > 0 && ($top === null || $p['kg'] > $top['kg'])) {
-                $top = $p;
-            }
-        }
-        $y = 560;
+        $top = $this->overlayTopLoad($schedule);
         if ($top) {
-            $t(25, $x, $y, 'semibold', 'BEBAN TERBERAT HARI INI');
-            $t(40, $x, $y + 58, 'xbold', $this->fit($top['name'] . ' ' . $this->fmt((float) $top['kg']) . ' kg', 'xbold', 40, $cw));
+            $t(25, $x, 560, 'semibold', 'BEBAN TERBERAT HARI INI');
+            $t(40, $x, 618, 'xbold', $this->fit($top['name'] . ' ' . $this->fmt((float) $top['kg']) . ' kg', 'xbold', 40, $cw));
         } else {
-            $t(25, $x, $y, 'semibold', 'SESI LATIHAN SELESAI');
-            $t(40, $x, $y + 58, 'xbold', $this->fit($client->name . ' bersama Coach Neil', 'xbold', 40, $cw));
+            $t(25, $x, 560, 'semibold', 'SESI LATIHAN SELESAI');
+            $t(40, $x, 618, 'xbold', $this->fit($client->name . ' bersama Coach Neil', 'xbold', 40, $cw));
+        }
+        return $this->pngOut($im);
+    }
+
+    /** Gaya STATISTIK BESAR (1080x1080): durasi raksasa di tengah, statistik lain di bawahnya. */
+    private function overlayBesar(Schedule $schedule, string $warna, int $sessionNo, int $sessionTotal): string
+    {
+        $client = $schedule->client;
+        $W = 1080;
+        $H = 1080;
+        $x = 64;
+        $cw = $W - 2 * $x;
+        [$im, $col, $shadow] = $this->overlayBase($W, $H, $warna, $client->gender === 'Pria');
+        $t = $this->overlayText($im, $col, $shadow);
+        $this->overlayHeader($im, $t, $col, $schedule, $W, $x);
+
+        $t(48, $x, 216, 'xbold', $this->fit($client->name, 'xbold', 48, $cw));
+        $program = $schedule->program?->day_label ?? 'Latihan Bersama PT';
+        $t(28, $x, 268, 'semibold', $this->fit($program, 'semibold', 28, $cw));
+
+        $dur = ($schedule->duration_minutes ?? 0) . ' Menit';
+        $size = 190;
+        while ($size > 60 && $this->textWidth($size, 'xbold', $dur) > $cw) {
+            $size -= 6;
+        }
+        $t($size, $W / 2, 590, 'xbold', $dur, 'center');
+        $t(24, $W / 2, 652, 'semibold', 'DURASI LATIHAN', 'center');
+
+        $perf = $schedule->normalizedPerformance();
+        $half = intdiv($cw, 2);
+        foreach ([[$sessionNo . '/' . $sessionTotal, 'SESI KE'], [count($perf) . '', 'GERAKAN']] as $i => [$v, $l]) {
+            $cx = $x + $half * $i + $half / 2;
+            $t(64, $cx, 812, 'xbold', $v, 'center');
+            $t(22, $cx, 860, 'semibold', $l, 'center');
         }
 
-        ob_start();
-        imagepng($im);
-        $png = ob_get_clean();
-        imagedestroy($im);
-        return $png;
+        $top = $this->overlayTopLoad($schedule);
+        if ($top) {
+            $t(22, $W / 2, 962, 'semibold', 'BEBAN TERBERAT HARI INI', 'center');
+            $t(46, $W / 2, 1026, 'xbold', $this->fit($top['name'] . ' ' . $this->fmt((float) $top['kg']) . ' kg', 'xbold', 46, $cw), 'center');
+        }
+        return $this->pngOut($im);
+    }
+
+    /** Gaya STRIP RINGKAS (1080x360): satu strip lebar untuk pojok foto. */
+    private function overlayStrip(Schedule $schedule, string $warna, int $sessionNo, int $sessionTotal): string
+    {
+        $client = $schedule->client;
+        $W = 1080;
+        $H = 360;
+        $x = 64;
+        $cw = $W - 2 * $x;
+        [$im, $col, $shadow] = $this->overlayBase($W, $H, $warna, $client->gender === 'Pria');
+        $t = $this->overlayText($im, $col, $shadow);
+
+        $bw = $t(30, $x, 82, 'xbold', 'GYM TRACKER');
+        $t(30, $x + $bw + 10, 82, 'semibold', 'by Neil');
+        $t(24, $W - $x, 82, 'regular', $schedule->scheduled_date->translatedFormat('d F Y'), 'right');
+        imagefilledrectangle($im, $x, 102, $W - $x, 106, $col);
+
+        $perf = $schedule->normalizedPerformance();
+        $line2 = $client->name . ' • ' . ($schedule->duration_minutes ?? 0) . ' Menit • ' . count($perf) . ' Gerakan • Sesi ' . $sessionNo . '/' . $sessionTotal;
+        $size = 44;
+        while ($size > 24 && $this->textWidth($size, 'xbold', $line2) > $cw) {
+            $size -= 2;
+        }
+        $t($size, $W / 2, 208, 'xbold', $line2, 'center');
+
+        $top = $this->overlayTopLoad($schedule);
+        $line3 = $top
+            ? 'Beban terberat: ' . $top['name'] . ' ' . $this->fmt((float) $top['kg']) . ' kg'
+            : 'Sesi selesai bersama Coach Neil';
+        $t(33, $W / 2, 292, 'semibold', $this->fit($line3, 'semibold', 33, $cw), 'center');
+        return $this->pngOut($im);
+    }
+
+    /** Gaya DAFTAR GERAKAN (1080 x dinamis): semua gerakan hari itu + beban terberatnya, ala struk. */
+    private function overlayDaftar(Schedule $schedule, string $warna, int $sessionNo, int $sessionTotal): string
+    {
+        $client = $schedule->client;
+        $perf = $schedule->normalizedPerformance();
+        $rows = array_slice($perf, 0, 8);
+        $extra = count($perf) - count($rows);
+        $rowH = 86;
+        $rowsY = 336;
+        $totalRows = count($rows) + ($extra > 0 ? 1 : 0);
+        $W = 1080;
+        $H = $rowsY + $totalRows * $rowH + 150;
+        $x = 64;
+        $cw = $W - 2 * $x;
+        [$im, $col, $shadow, $line] = $this->overlayBase($W, $H, $warna, $client->gender === 'Pria');
+        $t = $this->overlayText($im, $col, $shadow);
+        $this->overlayHeader($im, $t, $col, $schedule, $W, $x);
+
+        $t(50, $x, 208, 'xbold', $this->fit($client->name, 'xbold', 50, $cw));
+        $program = $schedule->program?->day_label ?? 'Latihan Bersama PT';
+        $t(28, $x, 260, 'semibold', $this->fit($program, 'semibold', 28, $cw));
+
+        $y = $rowsY;
+        foreach ($rows as $i => $p) {
+            $val = ($p['kg'] ?? 0) > 0 ? $this->fmt((float) $p['kg']) . ' kg' : ($p['sets_label'] ?? 'Selesai');
+            $t(34, $x, $y + 42, 'semibold', $this->fit($p['name'], 'semibold', 34, 600));
+            $t(34, $W - $x, $y + 42, 'xbold', $this->fit($val, 'xbold', 34, 300), 'right');
+            if ($i < count($rows) - 1 || $extra > 0) {
+                imagefilledrectangle($im, $x, $y + $rowH - 10, $W - $x, $y + $rowH - 8, $line);
+            }
+            $y += $rowH;
+        }
+        if ($extra > 0) {
+            $t(30, $x, $y + 42, 'regular', '+' . $extra . ' gerakan lainnya');
+            $y += $rowH;
+        }
+        $foot = 'Total ' . count($perf) . ' gerakan • ' . ($schedule->duration_minutes ?? 0) . ' menit • Sesi ' . $sessionNo . '/' . $sessionTotal;
+        $t(28, $W / 2, $y + 66, 'semibold', $foot, 'center');
+        return $this->pngOut($im);
+    }
+
+    /** Gaya VERTIKAL (1080x1350): statistik menumpuk ke bawah, pas untuk Story. */
+    private function overlayStory(Schedule $schedule, string $warna, int $sessionNo, int $sessionTotal): string
+    {
+        $client = $schedule->client;
+        $W = 1080;
+        $H = 1350;
+        $x = 64;
+        $cw = $W - 2 * $x;
+        [$im, $col, $shadow] = $this->overlayBase($W, $H, $warna, $client->gender === 'Pria');
+        $t = $this->overlayText($im, $col, $shadow);
+        $this->overlayHeader($im, $t, $col, $schedule, $W, $x);
+
+        $t(58, $x, 232, 'xbold', $this->fit($client->name, 'xbold', 58, $cw));
+        $program = $schedule->program?->day_label ?? 'Latihan Bersama PT';
+        $t(30, $x, 290, 'semibold', $this->fit($program, 'semibold', 30, $cw));
+
+        $perf = $schedule->normalizedPerformance();
+        $stats = [
+            [($schedule->duration_minutes ?? 0) . ' Menit', 'DURASI'],
+            [$sessionNo . '/' . $sessionTotal, 'SESI KE'],
+            [count($perf) . '', 'GERAKAN'],
+        ];
+        foreach ($stats as $i => [$v, $l]) {
+            $vy = 520 + $i * 215;
+            $t(92, $W / 2, $vy, 'xbold', $v, 'center');
+            $t(24, $W / 2, $vy + 54, 'semibold', $l, 'center');
+        }
+
+        $top = $this->overlayTopLoad($schedule);
+        if ($top) {
+            $t(22, $W / 2, 1170, 'semibold', 'BEBAN TERBERAT HARI INI', 'center');
+            $t(46, $W / 2, 1236, 'xbold', $this->fit($top['name'] . ' ' . $this->fmt((float) $top['kg']) . ' kg', 'xbold', 46, $cw), 'center');
+        } else {
+            $t(40, $W / 2, 1220, 'xbold', 'SESI SELESAI', 'center');
+        }
+        return $this->pngOut($im);
     }
 
     /**

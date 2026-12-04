@@ -25,6 +25,15 @@
         .ovariants { display: flex; gap: 8px; margin-top: 14px; width: 400px; max-width: 100%; }
         .ovariants button { flex: 1; font: 700 .85rem 'Plus Jakarta Sans', sans-serif; padding: 11px 4px; border-radius: 12px; background: #fff; color: var(--accent); border: 2px solid var(--accent); cursor: pointer; }
         .ovariants button.active { background: var(--accent); color: #fff; }
+        .ov-wrap { display: flex; align-items: center; gap: 8px; width: 400px; max-width: 100%; margin-top: 14px; }
+        .ov-nav { flex: 0 0 auto; width: 38px; height: 38px; border-radius: 50%; border: 2px solid var(--accent); background: #fff; color: var(--accent); font-size: 20px; font-weight: 800; cursor: pointer; line-height: 1; padding: 0; }
+        .ov-strip { display: flex; gap: 10px; overflow-x: auto; scroll-snap-type: x mandatory; padding: 4px 2px; scrollbar-width: none; flex: 1; }
+        .ov-strip::-webkit-scrollbar { display: none; }
+        .ov-item { scroll-snap-align: center; flex: 0 0 auto; width: 148px; background: #fff; border: 2px solid #e5e7eb; border-radius: 14px; padding: 8px; cursor: pointer; font: inherit; }
+        .ov-item.active { border-color: var(--accent); box-shadow: 0 6px 18px rgba(23, 32, 52, .12); }
+        .ov-thumb { display: flex; align-items: center; justify-content: center; height: 108px; border-radius: 9px; background: linear-gradient(135deg, #475569, #0f172a); padding: 6px; overflow: hidden; }
+        .ov-thumb img { max-width: 100%; max-height: 100%; display: block; }
+        .ov-name { display: block; margin-top: 7px; font-size: .78rem; font-weight: 700; color: var(--ink); }
     </style>
 </head>
 <body class="{{ $client->gender === 'Pria' ? 'theme-navy' : '' }}">
@@ -38,25 +47,56 @@
     <a class="btn" href="{{ route('progress.image', $s->share_token) }}" download="Progress-{{ \Illuminate\Support\Str::slug($client->name) }}-{{ $s->scheduled_date->format('Y-m-d') }}.png">Unduh Gambar PNG 📸</a>
     <a class="btn ghost" href="{{ route('progress.image', $s->share_token) }}" target="_blank" rel="noopener">Buka Gambar Ukuran Penuh</a>
     <div class="ios-hint">Pengguna iPhone: bila unduhan tidak mulai, tahan gambar kartunya lalu pilih <b>Simpan ke Foto</b>.</div>
-    <div class="overlay-title">Tempel di Foto Gym Kamu 📸</div>
-    <div class="overlay-sub">PNG ini latarnya <b>transparan</b> kayak stiker Strava. Simpan, lalu tempel di atas foto kamu sehabis latihan buat diposting.</div>
-    <div class="overlay-preview"><img id="ovPreview" src="{{ route('progress.overlay', ['token' => $s->share_token, 'warna' => 'putih']) }}" alt="PNG transparan statistik sesi"></div>
-    <div class="ovariants">
-        <button type="button" class="active" data-ov="{{ route('progress.overlay', ['token' => $s->share_token, 'warna' => 'putih']) }}" data-name="Transparan-{{ \Illuminate\Support\Str::slug($client->name) }}-putih.png">Putih</button>
-        <button type="button" data-ov="{{ route('progress.overlay', ['token' => $s->share_token, 'warna' => 'ink']) }}" data-name="Transparan-{{ \Illuminate\Support\Str::slug($client->name) }}-ink.png">Gelap</button>
-        <button type="button" data-ov="{{ route('progress.overlay', ['token' => $s->share_token, 'warna' => 'aksen']) }}" data-name="Transparan-{{ \Illuminate\Support\Str::slug($client->name) }}-aksen.png">Aksen</button>
+<div class="overlay-title">Tempel di Foto Gym Kamu 📸</div>
+    <div class="overlay-sub">Geser buat milih <b>gaya stiker transparan</b> ala Strava, pilih warna teksnya, lalu unduh &amp; tempel di atas foto kamu sehabis latihan buat diposting.</div>
+    <div class="ov-wrap">
+        <button type="button" class="ov-nav" id="ovPrev" aria-label="Gaya sebelumnya">‹</button>
+        <div class="ov-strip" id="ovStrip">
+            <button type="button" class="ov-item active" data-gaya="klasik"><span class="ov-thumb"><img src="{{ route('progress.overlay', ['token' => $s->share_token, 'gaya' => 'klasik', 'warna' => 'putih']) }}" alt="Gaya Klasik"></span><span class="ov-name">Klasik</span></button>
+            <button type="button" class="ov-item" data-gaya="besar"><span class="ov-thumb"><img src="{{ route('progress.overlay', ['token' => $s->share_token, 'gaya' => 'besar', 'warna' => 'putih']) }}" alt="Gaya Statistik Besar"></span><span class="ov-name">Statistik Besar</span></button>
+            <button type="button" class="ov-item" data-gaya="strip"><span class="ov-thumb"><img src="{{ route('progress.overlay', ['token' => $s->share_token, 'gaya' => 'strip', 'warna' => 'putih']) }}" alt="Gaya Strip Ringkas"></span><span class="ov-name">Strip Ringkas</span></button>
+            <button type="button" class="ov-item" data-gaya="daftar"><span class="ov-thumb"><img src="{{ route('progress.overlay', ['token' => $s->share_token, 'gaya' => 'daftar', 'warna' => 'putih']) }}" alt="Gaya Daftar Gerakan"></span><span class="ov-name">Daftar Gerakan</span></button>
+            <button type="button" class="ov-item" data-gaya="story"><span class="ov-thumb"><img src="{{ route('progress.overlay', ['token' => $s->share_token, 'gaya' => 'story', 'warna' => 'putih']) }}" alt="Gaya Vertikal"></span><span class="ov-name">Vertikal</span></button>
+        </div>
+        <button type="button" class="ov-nav" id="ovNext" aria-label="Gaya berikutnya">›</button>
     </div>
-    <a class="btn" id="ovDownload" href="{{ route('progress.overlay', ['token' => $s->share_token, 'warna' => 'putih']) }}" download="Transparan-{{ \Illuminate\Support\Str::slug($client->name) }}-putih.png">Unduh PNG Transparan</a>
+    <div class="overlay-preview"><img id="ovPreview" src="{{ route('progress.overlay', ['token' => $s->share_token, 'gaya' => 'klasik', 'warna' => 'putih']) }}" alt="Pratinjau PNG transparan"></div>
+    <div class="ovariants">
+        <button type="button" class="active" data-warna="putih">Putih</button>
+        <button type="button" data-warna="ink">Gelap</button>
+        <button type="button" data-warna="aksen">Aksen</button>
+    </div>
+    <a class="btn" id="ovDownload" href="{{ route('progress.overlay', ['token' => $s->share_token, 'gaya' => 'klasik', 'warna' => 'putih']) }}" download="Transparan-{{ \Illuminate\Support\Str::slug($client->name) }}-klasik-putih.png">Unduh PNG Transparan</a>
     <div class="ios-hint">Cara pakai: buka foto gym kamu, tambahkan PNG ini sebagai stiker dari galeri (di Instagram Story: stiker &gt; foto), lalu atur posisi &amp; ukurannya bebas.</div>
     <script>
-        document.querySelectorAll('[data-ov]').forEach(b => b.addEventListener('click', () => {
-            document.querySelectorAll('[data-ov]').forEach(x => x.classList.remove('active'));
-            b.classList.add('active');
-            document.getElementById('ovPreview').src = b.dataset.ov;
+        const OV_BASE = "{{ route('progress.overlay', ['token' => $s->share_token]) }}";
+        const OV_SLUG = "{{ \Illuminate\Support\Str::slug($client->name) }}";
+        let ovGaya = 'klasik', ovWarna = 'putih';
+        function ovUrl(g, w) { return OV_BASE + '?gaya=' + g + '&warna=' + w; }
+        function ovRender() {
+            document.querySelectorAll('.ov-item').forEach(it => {
+                it.classList.toggle('active', it.dataset.gaya === ovGaya);
+                it.querySelector('img').src = ovUrl(it.dataset.gaya, ovWarna);
+            });
+            document.getElementById('ovPreview').src = ovUrl(ovGaya, ovWarna);
             const dl = document.getElementById('ovDownload');
-            dl.href = b.dataset.ov;
-            dl.setAttribute('download', b.dataset.name);
+            dl.href = ovUrl(ovGaya, ovWarna);
+            dl.setAttribute('download', 'Transparan-' + OV_SLUG + '-' + ovGaya + '-' + ovWarna + '.png');
+        }
+        document.querySelectorAll('.ov-item').forEach(it => it.addEventListener('click', () => {
+            ovGaya = it.dataset.gaya;
+            ovRender();
+            it.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
         }));
+        document.querySelectorAll('[data-warna]').forEach(b => b.addEventListener('click', () => {
+            document.querySelectorAll('[data-warna]').forEach(x => x.classList.remove('active'));
+            b.classList.add('active');
+            ovWarna = b.dataset.warna;
+            ovRender();
+        }));
+        const ovStrip = document.getElementById('ovStrip');
+        document.getElementById('ovPrev').addEventListener('click', () => ovStrip.scrollBy({ left: -250, behavior: 'smooth' }));
+        document.getElementById('ovNext').addEventListener('click', () => ovStrip.scrollBy({ left: 250, behavior: 'smooth' }));
     </script>
 
 </body>
