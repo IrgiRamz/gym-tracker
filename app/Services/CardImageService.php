@@ -445,6 +445,99 @@ class CardImageService
     }
 
     /**
+     * PNG TRANSPARAN ala Strava untuk ditempel di atas foto gym klien (1080x720, tanpa
+     * latar): brand + tanggal, nama + program, statistik sesi (durasi, sesi ke, gerakan),
+     * dan beban terberat hari itu. Tiga varian warna teks: putih (buat foto gelap),
+     * ink (buat foto terang), aksen (pink/navy sesuai gender). Semua teks ber-bayangan
+     * halus agar tetap terbaca di atas foto apa pun.
+     */
+    public function overlayPng(Schedule $schedule, string $warna = 'putih', int $sessionNo = 1, int $sessionTotal = 1): string
+    {
+        $client = $schedule->client;
+        $male = $client->gender === 'Pria';
+        $main = match ($warna) {
+            'ink' => '#172034',
+            'aksen' => $male ? '#2563eb' : '#db2777',
+            default => '#ffffff',
+        };
+        $W = 1080;
+        $H = 720;
+        $im = imagecreatetruecolor($W, $H);
+        imagealphablending($im, false);
+        imagesavealpha($im, true);
+        imagefill($im, 0, 0, imagecolorallocatealpha($im, 0, 0, 0, 127));
+        imagealphablending($im, true);
+
+        $col = $this->rgb($im, $main);
+        $shadow = $warna === 'ink'
+            ? imagecolorallocatealpha($im, 255, 255, 255, 70)
+            : imagecolorallocatealpha($im, 0, 0, 0, 70);
+        $x = 64;
+        $cw = $W - 2 * $x;
+
+        // Teks + bayangan halus (digambar dua kali, bergeser 3px).
+        $t = function (float $size, float $tx, float $ty, string $weight, string $str, string $align = 'left') use ($im, $col, $shadow) {
+            $font = $this->fonts[$weight];
+            $w = $this->textWidth($size, $weight, $str);
+            $dx = $align === 'center' ? $tx - $w / 2 : ($align === 'right' ? $tx - $w : $tx);
+            imagettftext($im, $size, 0, (int) ($dx + 3), (int) ($ty + 3), $shadow, $font, $str);
+            imagettftext($im, $size, 0, (int) $dx, (int) $ty, $col, $font, $str);
+            return $w;
+        };
+
+        // Brand + tanggal
+        $bw = $t(34, $x, 86, 'xbold', 'GYM TRACKER');
+        $t(34, $x + $bw + 12, 86, 'semibold', 'by Neil');
+        $t(26, $W - $x, 86, 'regular', $schedule->scheduled_date->translatedFormat('d F Y'), 'right');
+        imagefilledrectangle($im, $x, 112, $W - $x, 117, $col);
+
+        // Nama + program
+        $t(54, $x, 208, 'xbold', $this->fit($client->name, 'xbold', 54, $cw));
+        $program = $schedule->program?->day_label ?? 'Latihan Bersama PT';
+        $t(29, $x, 262, 'semibold', $this->fit($program, 'semibold', 29, $cw));
+
+        // Statistik sesi
+        $perf = $schedule->normalizedPerformance();
+        $stats = [
+            [($schedule->duration_minutes ?? 0) . ' Menit', 'DURASI'],
+            [$sessionNo . '/' . $sessionTotal, 'SESI KE'],
+            [count($perf) . '', 'GERAKAN'],
+        ];
+        $bw3 = intdiv($cw - 40, 3);
+        foreach ($stats as $i => [$val, $lab]) {
+            $bx = $x + $i * ($bw3 + 20);
+            $size = 58;
+            while ($size > 30 && $this->textWidth($size, 'xbold', $val) > $bw3 - 8) {
+                $size -= 2;
+            }
+            $t($size, $bx + $bw3 / 2, 400, 'xbold', $val, 'center');
+            $t(22, $bx + $bw3 / 2, 448, 'semibold', $lab, 'center');
+        }
+
+        // Beban terberat hari itu (atau durasi terlama untuk gerakan timed)
+        $top = null;
+        foreach ($perf as $p) {
+            if (($p['kg'] ?? 0) > 0 && ($top === null || $p['kg'] > $top['kg'])) {
+                $top = $p;
+            }
+        }
+        $y = 560;
+        if ($top) {
+            $t(25, $x, $y, 'semibold', 'BEBAN TERBERAT HARI INI');
+            $t(40, $x, $y + 58, 'xbold', $this->fit($top['name'] . ' ' . $this->fmt((float) $top['kg']) . ' kg', 'xbold', 40, $cw));
+        } else {
+            $t(25, $x, $y, 'semibold', 'SESI LATIHAN SELESAI');
+            $t(40, $x, $y + 58, 'xbold', $this->fit($client->name . ' bersama Coach Neil', 'xbold', 40, $cw));
+        }
+
+        ob_start();
+        imagepng($im);
+        $png = ob_get_clean();
+        imagedestroy($im);
+        return $png;
+    }
+
+    /**
      * Data grafik kenaikan: tren berat badan dari pengukuran (>= 2 titik),
      * atau multi-seri tren beban top set semua gerakan yang naik/stabil (>= 2 sesi).
      */

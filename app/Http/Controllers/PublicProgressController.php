@@ -72,6 +72,26 @@ class PublicProgressController extends Controller
         return in_array($v, [1, 2, 3], true) ? $v : 1;
     }
 
+    /**
+     * PNG transparan ala Strava (?warna=putih|ink|aksen) untuk ditempel klien
+     * di atas foto gym-nya sendiri sebelum diposting.
+     */
+    public function overlayImage(string $token, Request $request, CardImageService $cards): Response
+    {
+        [$schedule, $sessionNo, $sessionTotal] = $this->lookup($token);
+        $warna = (string) $request->query('warna', 'putih');
+        if (! in_array($warna, ['putih', 'ink', 'aksen'], true)) {
+            $warna = 'putih';
+        }
+        $png = $cards->overlayPng($schedule, $warna, $sessionNo, $sessionTotal);
+        $name = 'Transparan-' . Str::slug($schedule->client->name) . '-' . $warna . '.png';
+
+        return response($png, 200, [
+            'Content-Type' => 'image/png',
+            'Content-Disposition' => 'inline; filename="' . $name . '"',
+        ]);
+    }
+
     /** @return array{0: Schedule, 1: int, 2: int} jadwal selesai + nomor sesi ini + total sesi */
     private function lookup(string $token): array
     {

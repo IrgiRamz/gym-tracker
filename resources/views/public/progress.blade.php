@@ -18,6 +18,13 @@
         .btn:active { background: var(--accent-dark); }
         .btn.ghost { background: #fff; color: var(--accent); border: 2px solid var(--accent); margin-top: 10px; }
         .ios-hint { margin-top: 14px; font-size: .78rem; color: var(--muted); text-align: center; max-width: 400px; line-height: 1.5; }
+        .overlay-title { margin-top: 30px; font-weight: 800; font-size: 1rem; text-align: center; }
+        .overlay-sub { margin-top: 6px; font-size: .82rem; color: var(--muted); text-align: center; max-width: 400px; line-height: 1.5; }
+        .overlay-preview { margin-top: 14px; width: 400px; max-width: 100%; border-radius: 20px; padding: 16px 8px; background: linear-gradient(135deg, #475569, #0f172a); box-shadow: 0 18px 44px rgba(23, 32, 52, .18); }
+        .overlay-preview img { width: 100%; display: block; }
+        .ovariants { display: flex; gap: 8px; margin-top: 14px; width: 400px; max-width: 100%; }
+        .ovariants button { flex: 1; font: 700 .85rem 'Plus Jakarta Sans', sans-serif; padding: 11px 4px; border-radius: 12px; background: #fff; color: var(--accent); border: 2px solid var(--accent); cursor: pointer; }
+        .ovariants button.active { background: var(--accent); color: #fff; }
     </style>
 </head>
 <body class="{{ $client->gender === 'Pria' ? 'theme-navy' : '' }}">
@@ -31,5 +38,26 @@
     <a class="btn" href="{{ route('progress.image', $s->share_token) }}" download="Progress-{{ \Illuminate\Support\Str::slug($client->name) }}-{{ $s->scheduled_date->format('Y-m-d') }}.png">Unduh Gambar PNG 📸</a>
     <a class="btn ghost" href="{{ route('progress.image', $s->share_token) }}" target="_blank" rel="noopener">Buka Gambar Ukuran Penuh</a>
     <div class="ios-hint">Pengguna iPhone: bila unduhan tidak mulai, tahan gambar kartunya lalu pilih <b>Simpan ke Foto</b>.</div>
+    <div class="overlay-title">Tempel di Foto Gym Kamu 📸</div>
+    <div class="overlay-sub">PNG ini latarnya <b>transparan</b> kayak stiker Strava. Simpan, lalu tempel di atas foto kamu sehabis latihan buat diposting.</div>
+    <div class="overlay-preview"><img id="ovPreview" src="{{ route('progress.overlay', ['token' => $s->share_token, 'warna' => 'putih']) }}" alt="PNG transparan statistik sesi"></div>
+    <div class="ovariants">
+        <button type="button" class="active" data-ov="{{ route('progress.overlay', ['token' => $s->share_token, 'warna' => 'putih']) }}" data-name="Transparan-{{ \Illuminate\Support\Str::slug($client->name) }}-putih.png">Putih</button>
+        <button type="button" data-ov="{{ route('progress.overlay', ['token' => $s->share_token, 'warna' => 'ink']) }}" data-name="Transparan-{{ \Illuminate\Support\Str::slug($client->name) }}-ink.png">Gelap</button>
+        <button type="button" data-ov="{{ route('progress.overlay', ['token' => $s->share_token, 'warna' => 'aksen']) }}" data-name="Transparan-{{ \Illuminate\Support\Str::slug($client->name) }}-aksen.png">Aksen</button>
+    </div>
+    <a class="btn" id="ovDownload" href="{{ route('progress.overlay', ['token' => $s->share_token, 'warna' => 'putih']) }}" download="Transparan-{{ \Illuminate\Support\Str::slug($client->name) }}-putih.png">Unduh PNG Transparan</a>
+    <div class="ios-hint">Cara pakai: buka foto gym kamu, tambahkan PNG ini sebagai stiker dari galeri (di Instagram Story: stiker &gt; foto), lalu atur posisi &amp; ukurannya bebas.</div>
+    <script>
+        document.querySelectorAll('[data-ov]').forEach(b => b.addEventListener('click', () => {
+            document.querySelectorAll('[data-ov]').forEach(x => x.classList.remove('active'));
+            b.classList.add('active');
+            document.getElementById('ovPreview').src = b.dataset.ov;
+            const dl = document.getElementById('ovDownload');
+            dl.href = b.dataset.ov;
+            dl.setAttribute('download', b.dataset.name);
+        }));
+    </script>
+
 </body>
 </html>
