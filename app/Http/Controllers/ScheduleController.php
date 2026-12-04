@@ -3,7 +3,6 @@
 namespace App\Http\Controllers;
 
 use App\Models\Client;
-use App\Models\ExerciseMedia;
 use App\Models\Schedule;
 use App\Services\GowaWhatsappService;
 use Carbon\Carbon;
@@ -18,7 +17,7 @@ class ScheduleController extends Controller
     private function payload(Schedule $s): array
     {
         $s->loadMissing('client', 'program');
-        $lastMap = Schedule::lastPerformanceMap($s->client_id, $s->id);
+        $lastEntries = Schedule::lastPerformanceEntries($s->client_id, $s->id);
         return [
             'id' => $s->id,
             'client_id' => $s->client_id,
@@ -33,11 +32,11 @@ class ScheduleController extends Controller
             'program_id' => $s->workout_program_id,
             // Tambahkan nilai default set & repetisi (dipecah dari teks target "3 x 12") untuk input live session,
             // plus info performa terakhir gerakan itu dari sesi selesai sebelumnya (garis "Terakhir ...").
-            'exercises' => collect($s->program?->exercises_json ?? [])->map(function ($x) use ($lastMap) {
+            'exercises' => collect($s->program?->exercises_json ?? [])->map(function ($x) use ($lastEntries) {
                 [$sets, $reps] = Schedule::parseSetsReps($x['sets_reps'] ?? '');
                 return $x + [
                     'default_sets' => $sets, 'default_reps' => $reps,
-                    'last' => $lastMap[ExerciseMedia::keyFor((string) ($x['name'] ?? ''))] ?? null,
+                    'last' => Schedule::lastForName($lastEntries, (string) ($x['name'] ?? '')),
                 ];
             })->values()->all(),
             'actual' => $s->actual_performance_json,

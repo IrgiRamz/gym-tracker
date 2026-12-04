@@ -149,37 +149,100 @@ class Schedule extends Model
     }
 
     /**
-     * Peta performa terakhir per gerakan dari sesi-sesi SELESAI klien ini
-     * (kunci = ExerciseMedia::keyFor dari nama gerakan), untuk garis
-     * "Terakhir ..." di modal rencana & sesi live: pelatih bisa melihat beban
-     * terakhir tanpa pindah menu. Memindai maksimal 30 sesi selesai terbaru;
-     * kemunculan terbaru yang punya catatan beban/durasi yang menang.
+     * Daftar performa terakhir per gerakan dari sesi-sesi SELESAI klien ini,
+     * terbaru dulu, satu entri per nama gerakan (kunci nama ternormalisasi).
+     * Memindai maksimal 30 sesi selesai terbaru; kemunculan terbaru yang punya
+     * catatan beban/durasi yang menang. Dipakai lastPerformanceMap() dan
+     * lastForName() untuk garis "Terakhir ..." di modal rencana & sesi live.
      */
-    public static function lastPerformanceMap(int $clientId, ?int $excludeScheduleId = null): array
+    public static function lastPerformanceEntries(int $clientId, ?int $excludeScheduleId = null): array
     {
         $done = self::where('client_id', $clientId)->where('status', 'completed')
             ->when($excludeScheduleId, fn ($q) => $q->where('id', '!=', $excludeScheduleId))
             ->orderByDesc('finished_at')->orderByDesc('id')->limit(30)->get();
 
-        $map = [];
+        $entries = [];
+        $seen = [];
         foreach ($done as $s) {
             foreach ($s->normalizedPerformance() as $p) {
                 $key = ExerciseMedia::keyFor($p['name']);
-                if (isset($map[$key])) {
+                if (isset($seen[$key])) {
                     continue;
                 }
                 $label = $p['detail_label'] ?? ($p['summary'] !== '' ? $p['summary'] : null);
                 if ($label === null) {
                     continue;
                 }
-                $map[$key] = [
+                $seen[$key] = true;
+                $entries[] = [
+                    'key' => $key, 'vkey' => self::variantKey($p['name']), 'name' => $p['name'],
                     'date_label' => $s->scheduled_date->translatedFormat('d M Y'),
-                    'label' => $label,
-                    'kg' => $p['kg'],
+                    'label' => $label, 'kg' => $p['kg'],
                 ];
             }
         }
+        return $entries;
+    }
+
+    /** Peta performa terakhir per nama gerakan persis (kunci ExerciseMedia::keyFor). */
+    public static function lastPerformanceMap(int $clientId, ?int $excludeScheduleId = null): array
+    {
+        $map = [];
+        foreach (self::lastPerformanceEntries($clientId, $excludeScheduleId) as $e) {
+            $map[$e['key']] = ['date_label' => $e['date_label'], 'label' => $e['label'], 'kg' => $e['kg']];
+        }
         return $map;
+    }
+
+    /**
+     * Info performa terakhir untuk SATU nama gerakan: cocok nama persis dulu;
+     * bila tidak ada, cocokkan VARIAN namanya (awalan alat seperti Barbell /
+     * Smith Machine / Cable dibuang, jamak disamakan), karena program hasil
+     * generate ulang sering menamai gerakan yang sama dengan nama berbeda
+     * (mis. Barbell Squat vs Smith Machine Squat). Hasil varian membawa 'via'
+     * berisi nama gerakan aslinya agar pelatih tahu itu gerakan yang mirip,
+     * bukan nama yang sama persis.
+     */
+    public static function lastForName(array $entries, string $name): ?array
+    {
+        $key = ExerciseMedia::keyFor($name);
+        foreach ($entries as $e) {
+            if ($e['key'] === $key) {
+                return ['date_label' => $e['date_label'], 'label' => $e['label'], 'kg' => $e['kg'], 'via' => null];
+            }
+        }
+        $vkey = self::variantKey($name);
+        // Varian satu kata terlalu umum (row, curl, crunch) kecuali squat.
+        if ($vkey !== '' && (str_contains($vkey, ' ') || $vkey === 'squat')) {
+            foreach ($entries as $e) {
+                if ($e['vkey'] === $vkey) {
+                    return ['date_label' => $e['date_label'], 'label' => $e['label'], 'kg' => $e['kg'], 'via' => $e['name']];
+                }
+            }
+        }
+        return null;
+    }
+
+    /** Kunci varian: nama ternormalisasi tanpa awalan/akhiran alat generik, jamak disamakan. */
+    private static function variantKey(string $name): string
+    {
+        $key = ExerciseMedia::keyFor($name);
+        $prefixes = ['smith machine', 'ez bar', 'barbell', 'dumbbell', 'kettlebell', 'cable', 'seated', 'standing', 'incline', 'decline', 'assisted', 'machine'];
+        $changed = true;
+        while ($changed) {
+            $changed = false;
+            foreach ($prefixes as $p) {
+                if (str_starts_with($key, $p . ' ')) {
+                    $key = substr($key, strlen($p) + 1);
+                    $changed = true;
+                }
+            }
+        }
+        if (str_ends_with($key, ' machine')) {
+            $key = substr($key, 0, -strlen(' machine'));
+        }
+        $words = array_map(fn ($w) => strlen($w) > 3 && str_ends_with($w, 's') ? substr($w, 0, -1) : $w, explode(' ', $key));
+        return implode(' ', $words);
     }
 
     public function client(): BelongsTo

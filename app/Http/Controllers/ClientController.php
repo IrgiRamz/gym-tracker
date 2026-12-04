@@ -279,8 +279,8 @@ class ClientController extends Controller
     /** Sematkan info performa terakhir klien ke tiap gerakan (garis "Terakhir ..." di sesi live). */
     private function withLast(Client $client, array $exercises): array
     {
-        $map = Schedule::lastPerformanceMap($client->id);
-        return array_map(fn ($x) => $x + ['last' => $map[ExerciseMedia::keyFor((string) ($x['name'] ?? ''))] ?? null], $exercises);
+        $entries = Schedule::lastPerformanceEntries($client->id);
+        return array_map(fn ($x) => $x + ['last' => Schedule::lastForName($entries, (string) ($x['name'] ?? ''))], $exercises);
     }
 
     public function areaAlternatives(Request $request, AiWorkoutService $ai): JsonResponse
