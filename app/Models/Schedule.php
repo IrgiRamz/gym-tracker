@@ -102,7 +102,7 @@ class Schedule extends Model
         $equipment = ($equipment === '' || $equipment === 'Tanpa Alat') ? null : $equipment;
         $name = (string) ($p['name'] ?? 'Gerakan');
 
-        // Label ringkas per set, contoh: "S1 12x5kg · S2 10x7.5kg · S3 8x10kg".
+        // Label ringkas per set, contoh: "S1 : 12x5kg · S2 : 10x7.5kg · S3 : 8x10kg" (S = Set).
         // Hanya tampil bila minimal satu set benar-benar terisi; semua set kosong -> null (hindari "S1 -").
         $detailLabel = null;
         $anyDetailData = false;
@@ -115,7 +115,7 @@ class Schedule extends Model
         if ($detail && $anyDetailData) {
             $detailLabel = implode(' · ', array_map(function ($sd, $i) use ($timed) {
                 $kgFmt = rtrim(rtrim(number_format($sd['kg'], 1, '.', ''), '0'), '.') . 'kg';
-                $t = 'S' . ($i + 1);
+                $t = 'S' . ($i + 1) . ' :';
                 if ($timed) {
                     $t .= $sd['reps'] !== null
                         ? ' ' . (str_contains(strtolower($sd['reps']), 'detik') ? $sd['reps'] : $sd['reps'] . ' detik')
@@ -177,7 +177,7 @@ class Schedule extends Model
                 $entries[] = [
                     'key' => $key, 'vkey' => self::variantKey($p['name']), 'name' => $p['name'],
                     'date_label' => $s->scheduled_date->translatedFormat('d M Y'),
-                    'label' => $label, 'kg' => $p['kg'],
+                    'label' => $label, 'kg' => $p['kg'], 'per_set' => $p['detail_label'] !== null,
                 ];
             }
         }
@@ -208,7 +208,7 @@ class Schedule extends Model
         $key = ExerciseMedia::keyFor($name);
         foreach ($entries as $e) {
             if ($e['key'] === $key) {
-                return ['date_label' => $e['date_label'], 'label' => $e['label'], 'kg' => $e['kg'], 'via' => null];
+                return ['date_label' => $e['date_label'], 'label' => $e['label'], 'kg' => $e['kg'], 'via' => null, 'per_set' => $e['per_set']];
             }
         }
         $vkey = self::variantKey($name);
@@ -216,7 +216,7 @@ class Schedule extends Model
         if ($vkey !== '' && (str_contains($vkey, ' ') || $vkey === 'squat')) {
             foreach ($entries as $e) {
                 if ($e['vkey'] === $vkey) {
-                    return ['date_label' => $e['date_label'], 'label' => $e['label'], 'kg' => $e['kg'], 'via' => $e['name']];
+                    return ['date_label' => $e['date_label'], 'label' => $e['label'], 'kg' => $e['kg'], 'via' => $e['name'], 'per_set' => $e['per_set']];
                 }
             }
         }

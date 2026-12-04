@@ -356,7 +356,7 @@
                 ${(EXERCISE_MEDIA[mvKey(x.name)] || EQUIPMENT_IMAGES[x.equipment]) ? `<div class="position-absolute top-0 end-0 m-2 d-flex gap-1">${EXERCISE_MEDIA[mvKey(x.name)] ? `<button type="button" class="btn btn-soft btn-sm" title="Lihat contoh gerakan" data-mv-play="${esc(x.name)}"><i class="bi bi-play-circle"></i></button>` : ''}${EQUIPMENT_IMAGES[x.equipment] ? `<button type="button" class="btn btn-soft btn-sm" title="Lihat foto alat" data-eq-photo="${esc(x.equipment)}"><i class="bi bi-eye"></i></button>` : ''}</div>` : ''}
                 <div class="fw-bold">${esc(x.name)}${x.extra ? ' <span class="badge rounded-pill" style="background:var(--pink)">Tambahan</span>' : ''}</div>
                 <div class="small text-secondary mb-2">Target ${esc(x.sets_reps)}${x.target_kg > 0 ? ' &middot; ' + esc(x.target_kg) + ' kg' : ''} &middot; ${esc(x.equipment)}</div>
-                ${x.last ? `<div class="small text-secondary mb-2"><i class="bi bi-clock-history"></i> Terakhir${x.last.via ? ` (${esc(x.last.via)})` : ''} ${esc(x.last.date_label)}: ${esc(x.last.label)}</div>` : ''}
+                ${x.last ? `<div class="small text-secondary mb-2"><i class="bi bi-clock-history"></i> Terakhir${x.last.via ? ` (${esc(x.last.via)})` : ''} ${esc(x.last.date_label)}${x.last.per_set ? ' (S = Set)' : ''}: ${esc(x.last.label)}</div>` : ''}
                 <div class="set-rows">
                     ${Array.from({ length: Math.min(Math.max(x.default_sets || 3, 1), 8) }, () => setRowHtml(x.default_reps ?? '', x.target_kg || 0, !!x.timed)).join('')}
                 </div>
@@ -631,7 +631,7 @@
                 </div>
                 <div class="fw-bold">${esc(x.name)}${x.timed ? ' <span class="badge rounded-pill" style="background:var(--pink)">Durasi</span>' : ''}</div>
                 <div class="small text-secondary">Target ${esc(x.sets_reps)}${x.target_kg > 0 ? ' &middot; ' + esc(x.target_kg) + ' kg' : ''} &middot; ${esc(x.equipment)}</div>
-                ${x.last ? `<div class="small text-secondary"><i class="bi bi-clock-history"></i> Terakhir${x.last.via ? ` (${esc(x.last.via)})` : ''} ${esc(x.last.date_label)}: ${esc(x.last.label)}</div>` : ''}
+                ${x.last ? `<div class="small text-secondary"><i class="bi bi-clock-history"></i> Terakhir${x.last.via ? ` (${esc(x.last.via)})` : ''} ${esc(x.last.date_label)}${x.last.per_set ? ' (S = Set)' : ''}: ${esc(x.last.label)}</div>` : ''}
                 ${x.tip ? `<div class="tip">💡 ${esc(x.tip)}</div>` : ''}
             </div>`).join('') || '<div class="text-center text-secondary py-3">Belum ada gerakan untuk hari ini. Tambah dulu ya lewat tombol di bawah.</div>';
         document.getElementById('planStartBtn').disabled = planCtx.exercises.length === 0;
