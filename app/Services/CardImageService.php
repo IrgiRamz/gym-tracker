@@ -153,6 +153,7 @@ class CardImageService
                     imagefilledrectangle($im, $x, $y - 13, self::W - $x, $y - 12, $faint);
                 }
             }
+            $y -= 20; // baris terakhir tidak perlu ruang bawah penuh
             if (count($perf) > count($shown)) {
                 $this->text($im, 25, $x, $y + 16, $muted, 'regular', '+' . (count($perf) - count($shown)) . ' gerakan lainnya');
                 $y += 34;
