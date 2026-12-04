@@ -58,7 +58,6 @@ class CardImageService
         imagefill($im, 0, 0, $white);
         $ink = imagecolorallocate($im, 23, 32, 54);
         $muted = imagecolorallocate($im, 113, 128, 150);
-        $faintText = imagecolorallocate($im, 148, 163, 184);
         $faint = imagecolorallocate($im, 226, 232, 240);
         $accent = $male ? imagecolorallocate($im, 30, 64, 175) : imagecolorallocate($im, 219, 39, 119);
         $soft = $male ? imagecolorallocate($im, 239, 246, 255) : imagecolorallocate($im, 253, 242, 248);
@@ -119,44 +118,43 @@ class CardImageService
             $this->text($im, 34, $x, $y + 108, $ink, 'bold', $series['title']);
             $chartH = $tight ? 184 : 216;
             $this->drawChart($im, $x, $y + 132, $cw, $chartH, $series['points'], $accent, $muted, $faint, $ink);
-            $y += 132 + $chartH + 38;
+            $y += 132 + $chartH + 30;
         }
 
-        // ===== Highlight gerakan =====
+        // ===== Highlight gerakan: nama + beban TERBERAT saja (tanpa rincian set) =====
+        // Sesuai permintaan: kartu cukup menampilkan beban top set per gerakan agar
+        // kenaikan/stabilnya terbaca sekilas; rincian per set hidup di History & aplikasi.
+        // Baris yang ringkas membuat SEMUA gerakan hari itu bisa tampil.
         if ($perf) {
-            $cap = 6;
+            $cap = 8;
             if ($series && $latest) {
-                $cap = 4;
+                $cap = 6;
             } elseif ($series || $latest) {
-                $cap = 5;
+                $cap = 7;
             }
             if ($tight) {
-                $cap = max(3, $cap - 1);
+                $cap = max(4, $cap - 1);
             }
             $shown = array_slice($perf, 0, $cap);
             $this->text($im, 25, $x, $y + 56, $muted, 'semibold', 'HIGHLIGHT GERAKAN & BEBAN HARI INI');
-            $y += 82;
+            $y += 84;
             foreach ($shown as $i => $p) {
                 [$pillTxt, $pillW] = $this->pill($p);
                 $nameW = $cw - $pillW - 30;
-                $this->text($im, 34, $x, $y + 36, $ink, 'semibold', $this->fit($p['name'], 'semibold', 34, $nameW));
-                $this->text($im, 26, $x, $y + 72, $muted, 'regular', $this->fit($p['sets_label'], 'regular', 26, $cw - 8));
-                if (($p['detail_label'] ?? null) !== null) {
-                    $this->text($im, 25, $x, $y + 102, $faintText, 'regular', $this->fit($p['detail_label'], 'regular', 25, $cw - 8));
-                }
+                $this->text($im, 35, $x, $y + 44, $ink, 'semibold', $this->fit($p['name'], 'semibold', 35, $nameW));
                 if ($pillTxt !== '') {
-                    $this->rrect($im, self::W - $x - $pillW, $y + 2, self::W - $x, $y + 50, 24, $accent);
-                    $this->text($im, 27, self::W - $x - $pillW / 2, $y + 37, $white, 'bold', $pillTxt, 'center');
+                    $this->rrect($im, self::W - $x - $pillW, $y + 8, self::W - $x, $y + 58, 25, $accent);
+                    $this->text($im, 28, self::W - $x - $pillW / 2, $y + 44, $white, 'bold', $pillTxt, 'center');
                 }
-                $y += 128;
+                $y += 76;
                 if ($i < count($shown) - 1) {
-                    imagefilledrectangle($im, $x, $y - 13, self::W - $x, $y - 12, $faint);
+                    imagefilledrectangle($im, $x, $y - 11, self::W - $x, $y - 10, $faint);
                 }
             }
-            $y -= 20; // baris terakhir tidak perlu ruang bawah penuh
+            $y -= 16; // baris terakhir tidak perlu ruang bawah penuh
             if (count($perf) > count($shown)) {
-                $this->text($im, 25, $x, $y + 16, $muted, 'regular', '+' . (count($perf) - count($shown)) . ' gerakan lainnya');
-                $y += 34;
+                $this->text($im, 25, $x, $y + 18, $muted, 'regular', '+' . (count($perf) - count($shown)) . ' gerakan lainnya');
+                $y += 36;
             }
         }
 
