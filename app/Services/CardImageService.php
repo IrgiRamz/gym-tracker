@@ -388,8 +388,15 @@ class CardImageService
         // ===== Grafik perjalanan (mengisi ruang tengah; hanya bila ada seri & ruang cukup) =====
         if ($series) {
             $legendRows = $series['kind'] === 'loads' ? count($series['series']) : 0;
-            $base = $y + 82 + 26; // tepat di bawah pil indikator
-            $need = 122 + 208 + ($legendRows ? 18 + $legendRows * 36 + 12 : 34);
+            $base = $y + 82 + 14; // tepat di bawah pil indikator
+            $chartH = 184;
+            $need = 122 + $chartH + ($legendRows ? 18 + $legendRows * 36 + 12 : 34);
+            if ($base + $need > self::FOOTER_Y - 36 && $legendRows > 3) {
+                // Ruang hampir habis: legenda dipangkas ke 3 gerakan teratas.
+                $series['series'] = array_slice($series['series'], 0, 3);
+                $legendRows = 3;
+                $need = 122 + $chartH + 18 + $legendRows * 36 + 12;
+            }
             if ($base + $need <= self::FOOTER_Y - 36) {
                 $this->text($im, 23, $x, $base + 52, $muted, 'semibold', 'GRAFIK KENAIKAN');
                 $this->text($im, 30, $x, $base + 100, $ink, 'bold', $series['title']);
@@ -398,14 +405,14 @@ class CardImageService
                     $delta = $pts[count($pts) - 1]['value'] - $pts[0]['value'];
                     $deltaTxt = ($delta > 0 ? '+' : '') . $this->fmt($delta) . ' ' . $series['unit'];
                     $this->text($im, 27, self::W - $x, $base + 54, $accent, 'bold', $deltaTxt, 'right');
-                    $this->drawChart($im, $x, $base + 122, $cw, 208, $pts, $accent, $muted, $faint, $ink);
+                    $this->drawChart($im, $x, $base + 122, $cw, $chartH, $pts, $accent, $muted, $faint, $ink);
                 } else {
                     $palette = $variant === 2
                         ? [$pal['accent'], '#60a5fa', '#4ade80', '#fbbf24']
                         : [$pal['accent'], '#2563eb', '#16a34a', '#d97706'];
                     $colors = array_map(fn ($hex) => $this->rgb($im, $hex), $palette);
-                    $this->drawChartMulti($im, $x, $base + 122, $cw, 208, $series, $colors, $muted, $faint);
-                    $ly = $base + 122 + 208 + 18;
+                    $this->drawChartMulti($im, $x, $base + 122, $cw, $chartH, $series, $colors, $muted, $faint);
+                    $ly = $base + 122 + $chartH + 18;
                     foreach ($series['series'] as $si => $sr) {
                         $col = $colors[$si % count($colors)];
                         imagefilledellipse($im, $x + 10, $ly - 8, 18, 18, $col);
