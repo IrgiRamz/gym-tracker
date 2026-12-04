@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Schedule;
 use App\Services\CardImageService;
+use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Str;
 
@@ -37,6 +38,38 @@ class PublicProgressController extends Controller
             'Content-Type' => 'image/png',
             'Content-Disposition' => 'inline; filename="' . $name . '"',
         ]);
+    }
+
+    /** Halaman kartu ucapan selesai paket: PNG kelulusan + pemilih 3 varian tampang. */
+    public function graduation(string $token, Request $request)
+    {
+        [$schedule] = $this->lookup($token);
+
+        return view('public.graduation', [
+            's' => $schedule,
+            'client' => $schedule->client,
+            'variant' => $this->variant($request),
+        ]);
+    }
+
+    /** PNG kartu selesai paket dari server, varian 1-3 lewat query ?varian=. */
+    public function graduationImage(string $token, Request $request, CardImageService $cards): Response
+    {
+        [$schedule] = $this->lookup($token);
+        $variant = $this->variant($request);
+        $png = $cards->graduationCardPng($schedule, $variant);
+        $name = 'Selesai-Paket-' . Str::slug($schedule->client->name) . '-v' . $variant . '.png';
+
+        return response($png, 200, [
+            'Content-Type' => 'image/png',
+            'Content-Disposition' => 'inline; filename="' . $name . '"',
+        ]);
+    }
+
+    private function variant(Request $request): int
+    {
+        $v = (int) $request->query('varian', 1);
+        return in_array($v, [1, 2, 3], true) ? $v : 1;
     }
 
     /** @return array{0: Schedule, 1: int, 2: int} jadwal selesai + nomor sesi ini + total sesi */

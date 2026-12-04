@@ -13,6 +13,8 @@ use Illuminate\Support\Facades\Route;
 // Publik: kartu progres yang dibagikan ke klien (tanpa login)
 Route::get('/progress/{token}', [PublicProgressController::class, 'show'])->name('progress.show');
 Route::get('/progress/{token}/gambar', [PublicProgressController::class, 'image'])->name('progress.image');
+Route::get('/progress/{token}/kelulusan', [PublicProgressController::class, 'graduation'])->name('progress.graduation');
+Route::get('/progress/{token}/kelulusan/gambar', [PublicProgressController::class, 'graduationImage'])->name('progress.graduation.image');
 
 Route::middleware('guest')->group(function () {
     Route::get('/login', [AuthController::class, 'showLogin'])->name('login');

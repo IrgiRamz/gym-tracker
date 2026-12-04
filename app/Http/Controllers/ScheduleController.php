@@ -218,7 +218,8 @@ class ScheduleController extends Controller
         $minutes = max(1, (int) round($started->diffInSeconds($now) / 60));
 
         $autoArchived = false;
-        DB::transaction(function () use ($schedule, $data, $performance, $now, $minutes, &$autoArchived) {
+        $packageCompleted = false;
+        DB::transaction(function () use ($schedule, $data, $performance, $now, $minutes, &$autoArchived, &$packageCompleted) {
             $schedule->update([
                 'status' => 'completed',
                 'started_at' => $schedule->started_at ?? $now,
@@ -237,6 +238,8 @@ class ScheduleController extends Controller
                 $client->update(['archived_at' => $now]);
                 $autoArchived = true;
             }
+            // Paket klien tetap yang baru saja habis -> tawarkan kartu selesai paket.
+            $packageCompleted = ! $client->is_trial && (int) $client->remaining_sessions <= 0;
         });
 
         $schedule = $schedule->fresh(['client', 'program']);
@@ -253,11 +256,15 @@ class ScheduleController extends Controller
         if ($autoArchived) {
             $message .= " Sesi trial {$schedule->client->name} sudah habis, klien otomatis masuk Arsip 📁";
         }
+        if ($packageCompleted) {
+            $message .= " Paket sesi {$schedule->client->name} selesai, selamat! 🎉";
+        }
 
         return response()->json([
             'schedule' => $this->payload($schedule),
             'share_token' => $schedule->share_token,
             'wa_sent' => $sent,
+            'package_completed' => $packageCompleted,
             'message' => $message,
         ]);
     }

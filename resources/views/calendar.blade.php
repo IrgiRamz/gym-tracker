@@ -156,6 +156,7 @@
                 <img id="sessionCardImg" class="img-fluid rounded-4 shadow-sm" alt="Kartu progres sesi ini">
                 <div class="d-grid gap-2 mt-3">
                     <a id="sessionCardDownload" class="btn btn-pink" href="#" download>Unduh Gambar PNG</a>
+                    <a id="sessionCardGrad" class="btn btn-pink d-none" href="#" target="_blank" rel="noopener">🎓 Buka Kartu Selesai Paket</a>
                     <a id="sessionCardOpen" class="btn btn-outline-secondary" href="#" target="_blank" rel="noopener">Buka Halaman Kartu</a>
                 </div>
                 <div class="small text-secondary mt-2">Di iPhone: tahan gambarnya, lalu pilih Simpan ke Foto.</div>
@@ -911,6 +912,13 @@
                 const dl = document.getElementById('sessionCardDownload');
                 dl.href = imgUrl; dl.setAttribute('download', 'kartu-sesi.png');
                 document.getElementById('sessionCardOpen').href = `/progress/${res.share_token}`;
+                const gradBtn = document.getElementById('sessionCardGrad');
+                if (res.package_completed) {
+                    gradBtn.href = `/progress/${res.share_token}/kelulusan`;
+                    gradBtn.classList.remove('d-none');
+                } else {
+                    gradBtn.classList.add('d-none');
+                }
                 bootstrap.Modal.getOrCreateInstance(document.getElementById('sessionCardModal')).show();
             }
         } catch (err) { toast(err.message, 'danger'); }

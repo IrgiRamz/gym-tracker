@@ -25,6 +25,9 @@
 
     <img class="card-img" src="{{ route('progress.image', $s->share_token) }}" alt="Kartu progres {{ $client->name }}">
 
+    @if($client->remaining_sessions <= 0)
+        <a class="btn" href="{{ route('progress.graduation', $s->share_token) }}">🎓 Lihat Kartu Selesai Paketmu</a>
+    @endif
     <a class="btn" href="{{ route('progress.image', $s->share_token) }}" download="Progress-{{ \Illuminate\Support\Str::slug($client->name) }}-{{ $s->scheduled_date->format('Y-m-d') }}.png">Unduh Gambar PNG 📸</a>
     <a class="btn ghost" href="{{ route('progress.image', $s->share_token) }}" target="_blank" rel="noopener">Buka Gambar Ukuran Penuh</a>
     <div class="ios-hint">Pengguna iPhone: bila unduhan tidak mulai, tahan gambar kartunya lalu pilih <b>Simpan ke Foto</b>.</div>
