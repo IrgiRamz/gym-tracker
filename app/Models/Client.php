@@ -46,6 +46,11 @@ class Client extends Model
         return $this->hasMany(WeightLog::class)->orderBy('recorded_at')->orderBy('id');
     }
 
+    public function measurements(): HasMany
+    {
+        return $this->hasMany(ClientMeasurement::class)->orderBy('measured_at')->orderBy('id');
+    }
+
     public function schedules(): HasMany
     {
         return $this->hasMany(Schedule::class);

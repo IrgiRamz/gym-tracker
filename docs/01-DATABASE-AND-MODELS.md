@@ -4,7 +4,8 @@
 > `0001_01_01_000000_create_users_table` (users, password_reset_tokens, **sessions**) · `…000001_create_cache_table` · `…000002_create_jobs_table` ·
 > `2026_01_01_000001_create_equipments_table` · `…000002_create_clients_table` · `…000003_create_workout_programs_table` · `…000004_create_schedules_table` ·
 > `…000005_create_weight_logs_table` · `…000006_add_share_token_to_schedules_table` · `…000007_change_body_focus_to_json_on_clients_table` · `…000008_add_protein_range_to_clients_table` ·
-> `…000009_add_image_path_to_equipments_table` · `…000010_add_waist_and_goal_note_to_clients_table` · `…000011_create_exercise_media_table`.
+> `…000009_add_image_path_to_equipments_table` · `…000010_add_waist_and_goal_note_to_clients_table` · `…000011_create_exercise_media_table` ·
+> `…000012_add_age_to_clients_table` · `…000013_create_client_measurements_table`.
 
 ## Diagram relasi
 
@@ -15,6 +16,7 @@ Equipment                  — berdiri sendiri (master alat; dibaca AiWorkoutSer
 Client 1 ──< WorkoutProgram     (clients.id → workout_programs.client_id, ON DELETE CASCADE)
 Client 1 ──< Schedule           (clients.id → schedules.client_id, ON DELETE CASCADE)
 Client 1 ──< WeightLog          (clients.id → weight_logs.client_id, ON DELETE CASCADE)
+Client 1 ──< ClientMeasurement  (clients.id → client_measurements.client_id, ON DELETE CASCADE)
 WorkoutProgram 1 ──< Schedule   (schedules.workout_program_id, NULLABLE, ON DELETE SET NULL)
 ```
 
@@ -134,6 +136,9 @@ Casting model `Schedule`: `scheduled_date` → `date:Y-m-d`, `started_at`/`finis
 ### `weight_logs`
 `id, client_id (FK cascade), weight_kg decimal(5,1), recorded_at date, timestamps`. Satu baris dibuat saat klien dibuat (berat awal) dan setiap berat berubah (modal **BB** atau form **Edit**). Klien lama tanpa log: berat sebelumnya disimpan dulu sebagai titik awal. `Client::weightLogs()` terurut `recorded_at`, `id`.
 
+### `client_measurements`
+Satu baris = satu kali pengukuran komposisi tubuh dari timbangan analisis badan (diisi pelatih di awal/akhir paket untuk tracking peningkatan; permintaan Irgi 2026-12-04). `id, client_id (FK cascade), measured_at date, weight_kg decimal(5,1) (wajib), fat_percent decimal(5,2) NULL, visceral_fat decimal(5,2) NULL, subq_whole/subq_trunk/subq_arms/subq_legs decimal(5,2) NULL (lemak bawah kulit per segmen, %), muscle_whole/muscle_trunk/muscle_arms/muscle_legs decimal(5,2) NULL (otot rangka per segmen, %), waist_cm decimal(5,1) NULL, note text NULL (catatan/target), timestamps`. `Client::measurements()` terurut `measured_at`, `id`. Setiap tambah/edit/hapus pengukuran menyelaraskan klien dari pengukuran TERAKHIR: `clients.weight_kg` + `waist_cm` (bila terisi), satu `weight_logs` pada tanggal pengukuran (updateOrCreate), dan protein dihitung ulang (lihat `ClientMeasurementController::syncClient()`).
+
 ### Tabel infrastruktur
 `cache` / `cache_locks` (CACHE_STORE=database), `jobs` / `job_batches` / `failed_jobs`, `sessions`.
 
@@ -141,10 +146,11 @@ Casting model `Schedule`: `scheduled_date` → `date:Y-m-d`, `started_at`/`finis
 
 | Model | Relasi |
 |---|---|
-| `Client` | `programs()` hasMany WorkoutProgram · `activePrograms()` (is_active, order id) · `schedules()` · `weightLogs()` |
+| `Client` | `programs()` hasMany WorkoutProgram · `activePrograms()` (is_active, order id) · `schedules()` · `weightLogs()` · `measurements()` hasMany ClientMeasurement |
 | `WorkoutProgram` | `client()` belongsTo |
 | `Schedule` | `client()` belongsTo · `program()` belongsTo WorkoutProgram via `workout_program_id` |
 | `WeightLog` | tanpa relasi balik (diakses lewat Client) |
+| `ClientMeasurement` | `client()` belongsTo |
 | `Equipment`, `User`, `ExerciseMedia` | tanpa relasi |
 
 ## Session login 1 tahun

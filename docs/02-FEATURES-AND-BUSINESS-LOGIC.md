@@ -74,6 +74,7 @@ Lihat `01-DATABASE-AND-MODELS.md` → "Rentang protein". Di form (klien baru **d
 
 ### 3d. Berat badan, paket, hapus
 - **BB** (`updateWeight`): input berat baru, tampil riwayat dengan selisih; `weight_logs` bertambah; protein dihitung ulang.
+- **Ukur** (`ClientMeasurementController`, JSON): modal **Pengukuran** per klien berisi riwayat pengukuran komposisi tubuh (timbangan analisis badan: berat, lemak tubuh %, visceral fat, lemak bawah kulit & otot rangka per segmen seluruh/trunk/lengan/kaki, lingkar perut, catatan/target) yang diisi pelatih di awal/akhir paket. Di atas daftar ada kotak **perubahan pengukuran pertama → terakhir** (selisih berat, lemak, visceral, lingkar perut, otot; turun hijau untuk berat/lemak/visceral/lingkar, naik hijau untuk otot). Tambah/edit lewat `#measureFormModal` (tanggal + berat wajib, sisanya opsional), hapus lewat modal konfirmasi; semua aksi membalas payload terbaru dan daftar digambar ulang tanpa reload. Setiap perubahan menyelaraskan data klien dari pengukuran terakhir (berat, lingkar perut, `weight_logs`, protein dihitung ulang; semakna **BB**). Endpoint: `GET/POST /klien/{client}/pengukuran`, `PATCH/DELETE /klien/{client}/pengukuran/{measurement}`.
 - **Paket** (`addSessions`): `increment('remaining_sessions', n)`.
 - **Hapus**: `data-confirm` modal; cascade ke program/jadwal/log.
 

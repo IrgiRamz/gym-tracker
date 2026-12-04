@@ -50,6 +50,7 @@
                 <button class="btn btn-soft flex-fill btn-sm" data-bs-toggle="modal" data-bs-target="#programModal" data-client="{{ json_encode(['id' => $c->id, 'name' => $c->name, 'programs' => $c->activePrograms]) }}"><i class="bi bi-list-check"></i> Lihat Program</button>
                 <button class="btn btn-soft btn-sm" data-bs-toggle="modal" data-bs-target="#historyModal" data-id="{{ $c->id }}" data-name="{{ $c->name }}"><i class="bi bi-clock-history"></i> History</button>
                 <button class="btn btn-soft btn-sm" data-bs-toggle="modal" data-bs-target="#weightModal" data-id="{{ $c->id }}" data-name="{{ $c->name }}" data-weight="{{ $c->weight_kg + 0 }}" data-logs="{{ json_encode($c->weightLogs->map(fn ($l) => ['d' => $l->recorded_at->format('d M Y'), 'w' => $l->weight_kg + 0])->values()) }}"><i class="bi bi-speedometer2"></i> BB</button>
+                <button class="btn btn-soft btn-sm" data-bs-toggle="modal" data-bs-target="#measureModal" data-id="{{ $c->id }}" data-name="{{ $c->name }}"><i class="bi bi-rulers"></i> Ukur</button>
                 <button class="btn btn-soft btn-sm" data-bs-toggle="modal" data-bs-target="#sessionModal" data-id="{{ $c->id }}" data-name="{{ $c->name }}"><i class="bi bi-plus-circle"></i> Paket</button>
             </div>
             <div class="d-flex gap-2 mt-2">
@@ -346,6 +347,66 @@
                 <input type="number" name="sessions" min="1" value="1" class="form-control" required></div>
             <div class="modal-footer"><button class="btn btn-pink w-100">Tambah</button></div>
         </form>
+    </div>
+</div>
+
+{{-- Pengukuran komposisi tubuh: riwayat + perbandingan awal vs terakhir --}}
+<div class="modal fade" id="measureModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-scrollable modal-fullscreen-sm-down" style="max-width:540px">
+        <div class="modal-content">
+            <div class="modal-header"><h5 class="modal-title fw-bold" id="measureTitle">Pengukuran</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+            <div class="modal-body">
+                <div id="measureSummary"></div>
+                <div id="measureList"></div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-pink w-100" id="measureAddBtn"><i class="bi bi-plus-circle"></i> Tambah Pengukuran</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+{{-- Form tambah/edit pengukuran (di atas modal Pengukuran, jadi urutan DOM setelahnya) --}}
+<div class="modal fade" id="measureFormModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-scrollable modal-fullscreen-sm-down" style="max-width:540px">
+        <div class="modal-content">
+            <div class="modal-header"><h5 class="modal-title fw-bold" id="measureFormTitle">Tambah Pengukuran</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+            <div class="modal-body">
+                <div class="mb-3"><label class="form-label fw-bold small" for="mf_measured_at">Tanggal pengukuran</label>
+                    <input type="date" class="form-control" id="mf_measured_at"></div>
+                <div class="row g-2 mb-3">
+                    <div class="col-6"><label class="form-label fw-bold small" for="mf_weight_kg">Berat badan (kg)</label>
+                        <input type="number" class="form-control" id="mf_weight_kg" step="0.1" min="20" max="300" inputmode="decimal" placeholder="mis. 92.3"></div>
+                    <div class="col-6"><label class="form-label fw-bold small" for="mf_waist_cm">Lingkar perut (cm)</label>
+                        <input type="number" class="form-control" id="mf_waist_cm" step="0.1" min="20" max="300" inputmode="decimal" placeholder="mis. 98"></div>
+                </div>
+                <div class="row g-2 mb-3">
+                    <div class="col-6"><label class="form-label fw-bold small" for="mf_fat_percent">Lemak tubuh (%)</label>
+                        <input type="number" class="form-control" id="mf_fat_percent" step="any" min="0" max="100" inputmode="decimal" placeholder="mis. 41.2"></div>
+                    <div class="col-6"><label class="form-label fw-bold small" for="mf_visceral_fat">Visceral fat</label>
+                        <input type="number" class="form-control" id="mf_visceral_fat" step="any" min="0" max="100" inputmode="decimal" placeholder="mis. 17.5"></div>
+                </div>
+                <div class="fw-bold small mb-1">Lemak di bawah kulit (%)</div>
+                <div class="row g-2 mb-3">
+                    <div class="col-3"><label class="form-label small" for="mf_subq_whole">Seluruh</label><input type="number" class="form-control" id="mf_subq_whole" step="any" min="0" max="100" inputmode="decimal"></div>
+                    <div class="col-3"><label class="form-label small" for="mf_subq_trunk">Trunk</label><input type="number" class="form-control" id="mf_subq_trunk" step="any" min="0" max="100" inputmode="decimal"></div>
+                    <div class="col-3"><label class="form-label small" for="mf_subq_arms">Lengan</label><input type="number" class="form-control" id="mf_subq_arms" step="any" min="0" max="100" inputmode="decimal"></div>
+                    <div class="col-3"><label class="form-label small" for="mf_subq_legs">Kaki</label><input type="number" class="form-control" id="mf_subq_legs" step="any" min="0" max="100" inputmode="decimal"></div>
+                </div>
+                <div class="fw-bold small mb-1">Otot rangka (%)</div>
+                <div class="row g-2 mb-3">
+                    <div class="col-3"><label class="form-label small" for="mf_muscle_whole">Seluruh</label><input type="number" class="form-control" id="mf_muscle_whole" step="any" min="0" max="100" inputmode="decimal"></div>
+                    <div class="col-3"><label class="form-label small" for="mf_muscle_trunk">Trunk</label><input type="number" class="form-control" id="mf_muscle_trunk" step="any" min="0" max="100" inputmode="decimal"></div>
+                    <div class="col-3"><label class="form-label small" for="mf_muscle_arms">Lengan</label><input type="number" class="form-control" id="mf_muscle_arms" step="any" min="0" max="100" inputmode="decimal"></div>
+                    <div class="col-3"><label class="form-label small" for="mf_muscle_legs">Kaki</label><input type="number" class="form-control" id="mf_muscle_legs" step="any" min="0" max="100" inputmode="decimal"></div>
+                </div>
+                <div><label class="form-label fw-bold small" for="mf_note">Catatan / target</label>
+                    <textarea class="form-control" id="mf_note" rows="2" maxlength="1000" placeholder="mis. Target: membentuk dan mengencangkan otot kaki"></textarea></div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-pink w-100" id="measureFormSave">Simpan Pengukuran</button>
+            </div>
+        </div>
     </div>
 </div>
 @endsection
@@ -835,6 +896,111 @@
         const b = e.relatedTarget;
         document.getElementById('sessionTitle').textContent = 'Tambah paket ' + b.dataset.name;
         document.getElementById('sessionForm').action = '/klien/' + b.dataset.id + '/sesi';
+    });
+
+    // --- Modal Pengukuran komposisi tubuh: riwayat awal/akhir paket + perbandingannya ---
+    const escM = s => String(s ?? '').replace(/[&<>"]/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[m]));
+    const fmtN = n => (n === null || n === undefined) ? null : (+n).toString();
+    let measureCtx = { clientId: null, items: [] };
+    let measureEditId = null;
+    const MF_FIELDS = ['measured_at', 'weight_kg', 'fat_percent', 'visceral_fat', 'subq_whole', 'subq_trunk', 'subq_arms', 'subq_legs', 'muscle_whole', 'muscle_trunk', 'muscle_arms', 'muscle_legs', 'waist_cm', 'note'];
+    function measureSegLine(label, w, t, a, l) {
+        const parts = [['Seluruh', w], ['Trunk', t], ['Lengan', a], ['Kaki', l]]
+            .filter(([, v]) => v !== null && v !== undefined)
+            .map(([k, v]) => `${k} ${fmtN(v)}%`).join(' &middot; ');
+        return parts ? `<div class="small text-secondary">${label}: ${parts}</div>` : '';
+    }
+    function measureDeltaChip(label, val, unit, downGood = true) {
+        if (val === null || val === undefined) return '';
+        const good = downGood ? val < 0 : val > 0;
+        const color = val === 0 ? 'var(--muted)' : (good ? '#16a34a' : '#db2777');
+        return `<div class="col-4 mb-1"><div class="small text-secondary fw-bold">${label}</div><b style="color:${color}">${val > 0 ? '+' : ''}${fmtN(val)}${unit}</b></div>`;
+    }
+    function renderMeasurements(d) {
+        const s = d.summary;
+        document.getElementById('measureSummary').innerHTML = s ? `<div class="protein-box mb-3">
+            <div class="fw-bold small mb-1"><i class="bi bi-graph-up-arrow"></i> Perubahan ${escM(s.first_date)} &rarr; ${escM(s.latest_date)}</div>
+            <div class="row g-1 text-center">${measureDeltaChip('Berat', s.weight, ' kg')}${measureDeltaChip('Lemak', s.fat, '%')}${measureDeltaChip('Visceral', s.visceral, '')}${measureDeltaChip('Lingkar Perut', s.waist, ' cm')}${measureDeltaChip('Otot', s.muscle, '%', false)}</div></div>` : '';
+        document.getElementById('measureList').innerHTML = d.items.length ? d.items.map(m => `
+            <div class="client-card mb-2">
+                <div class="d-flex justify-content-between align-items-start gap-2">
+                    <div class="fw-bold">${escM(m.date_label)}</div>
+                    <div class="d-flex gap-1">
+                        <button type="button" class="btn btn-soft btn-sm" title="Edit pengukuran" data-measure-edit="${m.id}"><i class="bi bi-pencil"></i></button>
+                        <button type="button" class="btn btn-soft btn-sm" title="Hapus pengukuran" data-measure-del="${m.id}"><i class="bi bi-trash"></i></button>
+                    </div>
+                </div>
+                <div class="d-flex flex-wrap gap-1 my-1">
+                    <span class="small border rounded-pill px-2 py-1">Berat <b>${fmtN(m.weight_kg)} kg</b></span>
+                    ${m.fat_percent !== null ? `<span class="small border rounded-pill px-2 py-1">Lemak <b>${fmtN(m.fat_percent)}%</b></span>` : ''}
+                    ${m.visceral_fat !== null ? `<span class="small border rounded-pill px-2 py-1">Visceral <b>${fmtN(m.visceral_fat)}</b></span>` : ''}
+                    ${m.waist_cm !== null ? `<span class="small border rounded-pill px-2 py-1">Perut <b>${fmtN(m.waist_cm)} cm</b></span>` : ''}
+                </div>
+                ${measureSegLine('Lemak bawah kulit', m.subq_whole, m.subq_trunk, m.subq_arms, m.subq_legs)}
+                ${measureSegLine('Otot rangka', m.muscle_whole, m.muscle_trunk, m.muscle_arms, m.muscle_legs)}
+                ${m.note ? `<div class="small mt-1">📝 ${escM(m.note)}</div>` : ''}
+            </div>`).join('')
+            : '<div class="text-center text-secondary py-5">Belum ada pengukuran. Ketuk Tambah Pengukuran buat mencatat hasil timbangan komposisi tubuh, misalnya di awal dan akhir paket 🌸</div>';
+    }
+    document.getElementById('measureModal').addEventListener('show.bs.modal', async e => {
+        const b = e.relatedTarget; if (!b || !b.dataset.id) return;
+        measureCtx = { clientId: +b.dataset.id, items: [] };
+        document.getElementById('measureTitle').textContent = 'Pengukuran ' + b.dataset.name;
+        document.getElementById('measureSummary').innerHTML = '';
+        document.getElementById('measureList').innerHTML = '<div class="text-center text-secondary py-5"><span class="spinner-border spinner-border-sm"></span> Memuat pengukuran...</div>';
+        try {
+            const d = await api('/klien/' + measureCtx.clientId + '/pengukuran');
+            measureCtx.items = d.items;
+            renderMeasurements(d);
+        } catch (err) {
+            document.getElementById('measureList').innerHTML = '<div class="text-center text-danger py-5">Pengukuran belum bisa dimuat. Coba lagi ya.</div>';
+        }
+    });
+    function openMeasureForm(item) {
+        measureEditId = item ? item.id : null;
+        document.getElementById('measureFormTitle').textContent = item ? 'Edit Pengukuran' : 'Tambah Pengukuran';
+        MF_FIELDS.forEach(f => { document.getElementById('mf_' + f).value = item ? (item[f] ?? '') : ''; });
+        if (!item) document.getElementById('mf_measured_at').value = new Date().toLocaleDateString('en-CA');
+        bootstrap.Modal.getOrCreateInstance(document.getElementById('measureFormModal')).show();
+    }
+    document.getElementById('measureAddBtn').addEventListener('click', () => openMeasureForm(null));
+    document.getElementById('measureFormSave').addEventListener('click', async () => {
+        const payload = {};
+        MF_FIELDS.forEach(f => {
+            const v = document.getElementById('mf_' + f).value.trim();
+            payload[f] = v === '' ? null : (f === 'note' || f === 'measured_at' ? v : parseFloat(v));
+        });
+        const wasEdit = !!measureEditId;
+        try {
+            const d = wasEdit
+                ? await api(`/klien/${measureCtx.clientId}/pengukuran/${measureEditId}`, 'PATCH', payload)
+                : await api(`/klien/${measureCtx.clientId}/pengukuran`, 'POST', payload);
+            bootstrap.Modal.getOrCreateInstance(document.getElementById('measureFormModal')).hide();
+            measureCtx.items = d.items;
+            renderMeasurements(d);
+            toast(wasEdit ? 'Pengukuran diperbarui ✨' : 'Pengukuran tersimpan ✨');
+        } catch (err) { toast(err.message, 'danger'); }
+    });
+    document.getElementById('measureList').addEventListener('click', async e => {
+        const ed = e.target.closest('[data-measure-edit]');
+        if (ed) {
+            const item = measureCtx.items.find(x => x.id === +ed.dataset.measureEdit);
+            if (item) openMeasureForm(item);
+            return;
+        }
+        const del = e.target.closest('[data-measure-del]');
+        if (del) {
+            const item = measureCtx.items.find(x => x.id === +del.dataset.measureDel);
+            if (!item) return;
+            if (await confirmModal({ title: 'Hapus pengukuran ini?', text: `Pengukuran tanggal ${item.date_label} akan dihapus.`, yes: 'Ya, hapus', icon: '🗑️', danger: true })) {
+                try {
+                    const d = await api(`/klien/${measureCtx.clientId}/pengukuran/${item.id}`, 'DELETE');
+                    measureCtx.items = d.items;
+                    renderMeasurements(d);
+                    toast('Pengukuran dihapus.');
+                } catch (err) { toast(err.message, 'danger'); }
+            }
+        }
     });
 
     @if($errors->any() && old('_form') !== 'edit')

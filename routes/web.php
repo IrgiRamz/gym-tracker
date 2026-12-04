@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\ClientController;
+use App\Http\Controllers\ClientMeasurementController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\EquipmentController;
 use App\Http\Controllers\ExerciseMediaController;
@@ -27,6 +28,10 @@ Route::middleware('auth')->group(function () {
     Route::get('/klien', [ClientController::class, 'index'])->name('klien.index');
     Route::post('/klien', [ClientController::class, 'store'])->name('klien.store');
     Route::get('/klien/{client}/riwayat', [ClientController::class, 'history'])->name('klien.history');
+    Route::get('/klien/{client}/pengukuran', [ClientMeasurementController::class, 'index'])->name('klien.pengukuran');
+    Route::post('/klien/{client}/pengukuran', [ClientMeasurementController::class, 'store'])->name('klien.pengukuran.store');
+    Route::patch('/klien/{client}/pengukuran/{measurement}', [ClientMeasurementController::class, 'update'])->name('klien.pengukuran.update');
+    Route::delete('/klien/{client}/pengukuran/{measurement}', [ClientMeasurementController::class, 'destroy'])->name('klien.pengukuran.destroy');
     Route::patch('/klien/{client}',[ClientController::class, 'update'])->name('klien.update');
     Route::patch('/klien/{client}/berat', [ClientController::class, 'updateWeight'])->name('klien.weight');
     Route::post('/klien/{client}/sesi', [ClientController::class, 'addSessions'])->name('klien.sessions');
