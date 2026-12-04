@@ -310,10 +310,10 @@ class CardImageService
 
         // Konfeti titik halus di zona atas (deterministik per klien + varian agar render stabil).
         mt_srand($client->id * 131 + $variant * 17);
-        for ($i = 0; $i < 30; $i++) {
+        for ($i = 0; $i < 22; $i++) {
             $col = [$accent, $faint, $soft][$i % 3];
-            $r = mt_rand(3, 9);
-            imagefilledellipse($im, mt_rand(50, self::W - 50), mt_rand(190, 580), $r * 2, $r * 2, $col);
+            $r = mt_rand(3, 7);
+            imagefilledellipse($im, mt_rand(50, self::W - 50), mt_rand(185, 450), $r * 2, $r * 2, $col);
         }
 
         // ===== Header brand =====
@@ -344,7 +344,7 @@ class CardImageService
 
         // ===== Statistik pencapaian =====
         if ($gainer) {
-            $box3 = ['+' . $this->fmt($gainer['delta']) . ' kg', 'KENAIKAN ' . mb_strtoupper($gainer['name'])];
+            $box3 = ['+' . $this->fmt($gainer['delta']) . ' kg', 'KENAIKAN TERBAIK'];
         } elseif ($weightDelta !== null) {
             $box3 = [($weightDelta > 0 ? '+' : '') . $this->fmt($weightDelta) . ' kg', 'PERUBAHAN BERAT'];
         } else {
@@ -371,7 +371,7 @@ class CardImageService
         $y += 58;
         if ($gainer) {
             $this->text($im, 28, $x, $y, $ink, 'semibold',
-                $this->fit("Pencapaian terbaik: {$gainer['name']} {$this->fmt($gainer['first'])} kg menjadi {$this->fmt($gainer['last'])} kg", 'semibold', 28, $cw));
+                $this->fit("Pencapaian terbaik: {$gainer['name']} {$this->fmt($gainer['first'])} \u{2192} {$this->fmt($gainer['last'])} kg", 'semibold', 28, $cw));
             $y += 44;
         }
         $this->text($im, 25, $x, $y, $muted, 'regular',
@@ -384,6 +384,45 @@ class CardImageService
         $pillX = (int) ((self::W - $pillW) / 2);
         $this->rrect($im, $pillX, $y + 26, $pillX + $pillW, $y + 82, 28, $accent);
         $this->text($im, 24, self::W / 2, $y + 65, $white, 'bold', $pillTxt, 'center');
+
+        // ===== Grafik perjalanan (mengisi ruang tengah; hanya bila ada seri & ruang cukup) =====
+        if ($series) {
+            $legendRows = $series['kind'] === 'loads' ? count($series['series']) : 0;
+            $base = $y + 82 + 26; // tepat di bawah pil indikator
+            $need = 122 + 208 + ($legendRows ? 18 + $legendRows * 36 + 12 : 34);
+            if ($base + $need <= self::FOOTER_Y - 36) {
+                $this->text($im, 23, $x, $base + 52, $muted, 'semibold', 'GRAFIK KENAIKAN');
+                $this->text($im, 30, $x, $base + 100, $ink, 'bold', $series['title']);
+                if ($series['kind'] === 'weight') {
+                    $pts = $series['series'][0]['points'];
+                    $delta = $pts[count($pts) - 1]['value'] - $pts[0]['value'];
+                    $deltaTxt = ($delta > 0 ? '+' : '') . $this->fmt($delta) . ' ' . $series['unit'];
+                    $this->text($im, 27, self::W - $x, $base + 54, $accent, 'bold', $deltaTxt, 'right');
+                    $this->drawChart($im, $x, $base + 122, $cw, 208, $pts, $accent, $muted, $faint, $ink);
+                } else {
+                    $palette = $variant === 2
+                        ? [$pal['accent'], '#60a5fa', '#4ade80', '#fbbf24']
+                        : [$pal['accent'], '#2563eb', '#16a34a', '#d97706'];
+                    $colors = array_map(fn ($hex) => $this->rgb($im, $hex), $palette);
+                    $this->drawChartMulti($im, $x, $base + 122, $cw, 208, $series, $colors, $muted, $faint);
+                    $ly = $base + 122 + 208 + 18;
+                    foreach ($series['series'] as $si => $sr) {
+                        $col = $colors[$si % count($colors)];
+                        imagefilledellipse($im, $x + 10, $ly - 8, 18, 18, $col);
+                        $nameTxt = $this->fit($sr['name'], 'semibold', 24, 400);
+                        $nx = $x + 36;
+                        $this->text($im, 24, $nx, $ly, $ink, 'semibold', $nameTxt);
+                        $nx += $this->textWidth(24, 'semibold', $nameTxt) + 16;
+                        $valTxt = $this->fmt($sr['first']) . ' → ' . $this->fmt($sr['last']) . ' kg';
+                        $this->text($im, 24, $nx, $ly, $muted, 'regular', $valTxt);
+                        $nx += $this->textWidth(24, 'regular', $valTxt) + 14;
+                        $d = $sr['last'] - $sr['first'];
+                        $this->text($im, 24, $nx, $ly, $col, 'bold', '(' . ($d > 0 ? '+' : '') . $this->fmt($d) . ')');
+                        $ly += 36;
+                    }
+                }
+            }
+        }
 
         // ===== Footer =====
         $fy = self::FOOTER_Y;
