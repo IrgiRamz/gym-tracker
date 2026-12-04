@@ -147,6 +147,23 @@
     </div>
 </div>
 
+{{-- Kartu akhir sesi: PNG progres dari server, tampil tepat setelah sesi diselesaikan --}}
+<div class="modal fade" id="sessionCardModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered" style="max-width:460px">
+        <div class="modal-content">
+            <div class="modal-header"><h5 class="modal-title fw-bold">Kartu Sesi 🎉</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+            <div class="modal-body text-center">
+                <img id="sessionCardImg" class="img-fluid rounded-4 shadow-sm" alt="Kartu progres sesi ini">
+                <div class="d-grid gap-2 mt-3">
+                    <a id="sessionCardDownload" class="btn btn-pink" href="#" download>Unduh Gambar PNG</a>
+                    <a id="sessionCardOpen" class="btn btn-outline-secondary" href="#" target="_blank" rel="noopener">Buka Halaman Kartu</a>
+                </div>
+                <div class="small text-secondary mt-2">Di iPhone: tahan gambarnya, lalu pilih Simpan ke Foto.</div>
+            </div>
+        </div>
+    </div>
+</div>
+
 {{-- Lihat contoh gerakan (dari live session) --}}
 <div class="modal fade" id="exerciseMediaModal" tabindex="-1">
     <div class="modal-dialog modal-dialog-centered" style="max-width:540px">
@@ -886,6 +903,15 @@
             clearInterval(timer); live = null; closeLive(); showBanner();
             toast(res.message, res.wa_sent ? 'success' : 'warning');
             await load();
+            // Kartu akhir sesi: PNG dari server langsung ditawarkan untuk disimpan/dibagikan.
+            if (res.share_token) {
+                const imgUrl = `/progress/${res.share_token}/gambar`;
+                document.getElementById('sessionCardImg').src = imgUrl;
+                const dl = document.getElementById('sessionCardDownload');
+                dl.href = imgUrl; dl.setAttribute('download', 'kartu-sesi.png');
+                document.getElementById('sessionCardOpen').href = `/progress/${res.share_token}`;
+                bootstrap.Modal.getOrCreateInstance(document.getElementById('sessionCardModal')).show();
+            }
         } catch (err) { toast(err.message, 'danger'); }
         btn.disabled = false; btn.innerHTML = 'Selesai Sesi &amp; Kirim ke WA 💖';
     };

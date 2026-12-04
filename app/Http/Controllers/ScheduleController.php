@@ -237,6 +237,7 @@ class ScheduleController extends Controller
 
         return response()->json([
             'schedule' => $this->payload($schedule),
+            'share_token' => $schedule->share_token,
             'wa_sent' => $sent,
             'message' => $sent
                 ? 'Sesi tersimpan & laporan sudah terkirim ke WhatsApp klien 💖'

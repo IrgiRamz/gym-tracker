@@ -7,6 +7,7 @@
 | Method & URL | Controller@method | Nama | Auth | Keterangan |
 |---|---|---|---|---|
 | GET `/progress/{token}` | PublicProgressController@show | progress.show | **publik** | kartu progres IG Story |
+| GET `/progress/{token}/gambar` | PublicProgressController@image | progress.image | **publik** | PNG kartu progres dari server (GD) |
 | GET `/login` · POST `/login` | AuthController@showLogin / login | login, login.attempt | guest | |
 | POST `/logout` | AuthController@logout | logout | auth | (belum ada tombolnya di UI) |
 | GET `/` dan `/kalender` | DashboardController@index | kalender | auth | halaman kalender |
@@ -146,10 +147,12 @@ UI (dropdown klien, dibangun JS dari `CLIENTS` = `{id, name, remaining, booked, 
 
 ## 7. Kartu Progres IG Story (`/progress/{token}`)
 
-- `PublicProgressController@show`: cari `Schedule` dengan `share_token` & `status=completed` (kalau tidak ada → 404). Hitung **Sesi ke-N** (urutan sesi selesai klien) dan total = sesi selesai + sisa paket.
-- View mandiri `resources/views/public/progress.blade.php` (tanpa navigasi admin, `noindex`). Area `#storyCardArea` lebar 360px dengan **tinggi minimal setara rasio 9:16** (`min-height`, bukan `aspect-ratio` kaku): kartu **memanjang mengikuti isi** bila konten panjang (mis. 5 gerakan dengan rincian per set) supaya tidak ada isi yang terpotong (bug lama: footer hilang karena tinggi dikunci 9:16 + `overflow: hidden`). Gradasi pink `#ec4899 → #f43f5e`, kartu putih. Klien **Pria** → class `theme-navy` (gradasi navy).
-- Isi: header `✨ WORKOUT COMPLETED • {tanggal}`, nama klien, label program, 3 statistik (**Durasi** `X Menit`, **Sesi Ke-** `n/total`, **Protein/hari** `min–max g`), daftar **Highlight Gerakan & Beban Hari Ini** (nama gerakan, **set × repetisi aktual**, beban riil = top set; dari `normalizedPerformance()`; sesi format per-set juga menampilkan satu baris ringkas `detail_label`, mis. "S1 : 12x5kg · S2 : 10x7.5kg · S3 : 8x10kg"), kutipan catatan coach, footer **"Personal Trainer: Coach Neil 🌸"** (💪 untuk pria) + watermark "Gym Tracker by Neil".
-- Tombol **"Simpan Gambar untuk IG Story 📸"**: `html2canvas@1.4.1` (cdnjs), `scale: 2`, mengunduh `Progress-{slug-nama}-{YYYY-MM-DD}.png`.
+- `PublicProgressController@show`: cari `Schedule` dengan `share_token` & `status=completed` (kalau tidak ada → 404). Hitung **Sesi ke-N** (urutan sesi selesai klien) dan total = sesi selesai + sisa paket. Pencarian yang sama (`lookup()`) dipakai endpoint gambar.
+- **Kartu sekarang PNG asli dari server** (`GET /progress/{token}/gambar` → `PublicProgressController@image`, digambar `App\Services\CardImageService` memakai GD, 1080x1920, putih ala Strava), menggantikan kartu HTML + html2canvas lama (hasil tidak konsisten antar HP dan unduhannya gagal di iPhone). Font: Plus Jakarta Sans dari `resources/fonts/` (jatuh ke DejaVu bila berkas hilang). "Logo" sementara tipografis **GYM TRACKER by Neil** di header sampai ada berkas logo Neil. Aksen pink, klien **Pria** aksen navy.
+- Isi kartu: header brand + tanggal, nama klien, label program, 3 statistik (**Durasi** `X Menit`, **Sesi Ke-** `n/total`, **Gerakan** jumlah gerakan tersimpan), **grafik kenaikan** (lihat di bawah), **Highlight Gerakan & Beban** maks 7 baris (nama, `sets_label` + `detail_label` per set dari `normalizedPerformance()`, pil beban top set; gerakan `timed` pilnya durasi terlama + "detik"; sisanya diringkas "+N gerakan lainnya"), kotak **Catatan Coach** bila ada, footer "Personal Trainer: Coach Neil" + "Gym Tracker by Neil".
+- **Grafik kenaikan** (`CardImageService::chartSeries()`): prioritas tren **berat badan** dari pengukuran komposisi tubuh (butuh >= 2 pengukuran); bila belum ada, tren **beban top set** gerakan dengan riwayat terbanyak sampai sesi ini (butuh >= 2 sesi, gerakan timed dilewati); bila dua-duanya kosong, kartu tampil tanpa grafik. Label nilai + tanggal hanya di titik pertama dan terakhir, selisih awal-akhir tampil di kanan judul grafik.
+- View mandiri `resources/views/public/progress.blade.php` (tanpa navigasi admin, `noindex`) kini hanya menampilkan PNG itu sebagai `<img>` + tombol **Unduh Gambar PNG** (`download`) + **Buka Gambar Ukuran Penuh** + petunjuk iPhone (tahan gambar → Simpan ke Foto).
+- **Kartu akhir sesi di aplikasi**: respons `finish()` kini memuat `share_token`; setelah sesi diselesaikan, kalender membuka modal `#sessionCardModal` berisi PNG yang sama + tombol unduh/buka halaman kartu.
 - Halaman ini publik dan bukan bagian Turbo/PWA shell.
 
 ## 8. PWA & SPA (perilaku, ringkas)
