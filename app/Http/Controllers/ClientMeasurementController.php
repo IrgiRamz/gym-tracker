@@ -70,7 +70,9 @@ class ClientMeasurementController extends Controller
     /** Data klien mengikuti pengukuran terakhir (berdasarkan tanggal, lalu id). */
     private function syncClient(Client $client): void
     {
-        $latest = $client->measurements()->orderByDesc('measured_at')->orderByDesc('id')->first();
+        // reorder() wajib: relasi measurements() sudah punya urutan naik bawaan,
+        // orderByDesc tambahan tanpa reorder hanya menempel sebagai urutan kedua.
+        $latest = $client->measurements()->reorder()->orderByDesc('measured_at')->orderByDesc('id')->first();
         if (! $latest) {
             return;
         }
