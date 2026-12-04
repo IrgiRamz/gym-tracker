@@ -71,7 +71,11 @@ class CardImageService
             $y += 88;
         }
         $program = $schedule->program?->day_label ?? 'Latihan Bersama PT';
-        $this->text($im, 35, $x, $y + 6, $accent, 'semibold', $this->fit($program, 'semibold', 35, $cw));
+        $pSize = 35;
+        while ($pSize > 28 && $this->textWidth($pSize, 'semibold', $program) > $cw) {
+            $pSize -= 2;
+        }
+        $this->text($im, $pSize, $x, $y + 6, $accent, 'semibold', $this->fit($program, 'semibold', $pSize, $cw));
         $y += 66;
 
         // ===== Statistik: durasi, sesi ke, jumlah gerakan =====
@@ -112,7 +116,8 @@ class CardImageService
                 $nameW = $cw - $pillW - 28;
                 $this->text($im, 33, $x, $y + 40, $ink, 'semibold', $this->fit($p['name'], 'semibold', 33, $nameW));
                 $sub = $p['sets_label'] . ($p['detail_label'] ? '  ' . $p['detail_label'] : '');
-                $this->text($im, 26, $x, $y + 78, $muted, 'regular', $this->fit($sub, 'regular', 26, $nameW));
+                // Baris rincian boleh memakai hampir seluruh lebar (pil hanya menempati baris nama).
+                $this->text($im, 26, $x, $y + 78, $muted, 'regular', $this->fit($sub, 'regular', 26, $cw - 8));
                 if ($pillTxt !== '') {
                     $this->rrect($im, self::W - $x - $pillW, $y + 8, self::W - $x, $y + 58, 25, $accent);
                     $this->text($im, 28, self::W - $x - $pillW / 2, $y + 44, $white, 'bold', $pillTxt, 'center');
@@ -126,6 +131,34 @@ class CardImageService
                 $this->text($im, 26, $x, $y + 22, $muted, 'regular', '+' . (count($perf) - count($shown)) . ' gerakan lainnya');
                 $y += 40;
             }
+        }
+
+        // ===== Pengukuran terakhir (dari form komposisi tubuh) =====
+        $latest = $client->measurements()->get()->last();
+        if ($latest) {
+            $mStats = [[$this->fmt((float) $latest->weight_kg) . ' kg', 'BERAT BADAN']];
+            if ($latest->fat_percent !== null) {
+                $mStats[] = [$this->fmt((float) $latest->fat_percent) . '%', 'LEMAK TUBUH'];
+            }
+            if ($latest->waist_cm !== null) {
+                $mStats[] = [$this->fmt((float) $latest->waist_cm) . ' cm', 'LINGKAR PERUT'];
+            }
+            if ($latest->muscle_whole !== null) {
+                $mStats[] = [$this->fmt((float) $latest->muscle_whole) . '%', 'OTOT RANGKA'];
+            }
+            $mStats = array_slice($mStats, 0, 3);
+            $y += 22;
+            $this->text($im, 25, $x, $y + 8, $muted, 'semibold', 'PENGUKURAN TERAKHIR');
+            $this->text($im, 26, self::W - $x, $y + 10, $muted, 'regular', $latest->measured_at->translatedFormat('d M Y'), 'right');
+            $y += 30;
+            $mw = intdiv($cw - (count($mStats) - 1) * 20, count($mStats));
+            foreach ($mStats as $i => [$val, $lab]) {
+                $bx = $x + $i * ($mw + 20);
+                $this->rrect($im, $bx, $y, $bx + $mw, $y + 148, 24, $soft);
+                $this->text($im, 46, $bx + $mw / 2, $y + 72, $ink, 'xbold', $val, 'center');
+                $this->text($im, 22, $bx + $mw / 2, $y + 116, $muted, 'semibold', $lab, 'center');
+            }
+            $y += 148;
         }
 
         // ===== Catatan coach =====
@@ -188,13 +221,21 @@ class CardImageService
                 $byKey[$key]['points'][] = ['label' => $s->scheduled_date->translatedFormat('d M'), 'value' => (float) $p['kg']];
             }
         }
+        // Pilih seri yang paling layak disebut "kenaikan": diutamakan yang bebannya
+        // NAIK, lalu persen kenaikan terbesar, lalu jumlah titik terbanyak.
         $best = null;
+        $bestScore = null;
         foreach ($byKey as $cand) {
-            if (count($cand['points']) < 2) {
+            $pts = $cand['points'];
+            if (count($pts) < 2) {
                 continue;
             }
-            if ($best === null || count($cand['points']) > count($best['points'])) {
+            $first = $pts[0]['value'];
+            $last = $pts[count($pts) - 1]['value'];
+            $score = [$last > $first ? 1 : 0, $first > 0 ? ($last - $first) / $first : 0, count($pts)];
+            if ($bestScore === null || $score > $bestScore) {
                 $best = $cand;
+                $bestScore = $score;
             }
         }
         return $best ? ['title' => 'Beban ' . $best['name'], 'unit' => 'kg', 'points' => $best['points']] : null;
