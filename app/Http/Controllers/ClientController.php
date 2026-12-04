@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Client;
 use App\Models\Equipment;
 use App\Models\ExerciseMedia;
+use App\Models\Schedule;
 use App\Models\WorkoutProgram;
 use App\Services\AiWorkoutService;
 use Illuminate\Http\JsonResponse;
@@ -275,6 +276,13 @@ class ClientController extends Controller
     }
 
     /** Alternatif gerakan dari satu area otot (JSON, untuk modal Tambah Gerakan di kedua halaman). */
+    /** Sematkan info performa terakhir klien ke tiap gerakan (garis "Terakhir ..." di sesi live). */
+    private function withLast(Client $client, array $exercises): array
+    {
+        $map = Schedule::lastPerformanceMap($client->id);
+        return array_map(fn ($x) => $x + ['last' => $map[ExerciseMedia::keyFor((string) ($x['name'] ?? ''))] ?? null], $exercises);
+    }
+
     public function areaAlternatives(Request $request, AiWorkoutService $ai): JsonResponse
     {
         $data = $request->validate([
@@ -284,7 +292,7 @@ class ClientController extends Controller
             'exclude.*' => ['string', 'max:100'],
         ]);
         $client = Client::findOrFail($data['client_id']);
-        return response()->json(['alternatives' => $ai->alternativesForArea($client, $data['area'], $data['exclude'] ?? [])]);
+        return response()->json(['alternatives' => $this->withLast($client, $ai->alternativesForArea($client, $data['area'], $data['exclude'] ?? []))]);
     }
 
     /** Buat satu gerakan baru dengan AI untuk satu area otot (JSON, untuk modal Tambah Gerakan). */
@@ -301,7 +309,7 @@ class ClientController extends Controller
         if (! $new) {
             return response()->json(['message' => 'AI belum bisa membuat gerakan baru saat ini. Coba lagi sebentar ya.'], 422);
         }
-        return response()->json(['exercise' => $new]);
+        return response()->json(['exercise' => $this->withLast($client, [$new])[0]]);
     }
 
     /** Alternatif mengganti gerakan berdasarkan nama saja (JSON, untuk gerakan tambahan khusus sesi di live session). */
@@ -315,7 +323,7 @@ class ClientController extends Controller
         ]);
         $client = Client::findOrFail($data['client_id']);
         [$area, $alternatives] = $ai->alternativesForName($client, $data['name'], $data['exclude'] ?? []);
-        return response()->json(['area' => $area, 'alternatives' => $alternatives]);
+        return response()->json(['area' => $area, 'alternatives' => $this->withLast($client, $alternatives)]);
     }
 
     /** Tambah SATU gerakan ke program (manual oleh pelatih dari Lihat Program). */
@@ -432,10 +440,12 @@ class ClientController extends Controller
         $exercises[$index] = $alt;
         $exercises = array_values($exercises);
         $program->update(['exercises_json' => $exercises]);
+        // Info "Terakhir ..." hanya untuk tampilan sesi live; yang tersimpan di program tetap bersih.
+        $shown = $this->withLast($program->client, $exercises);
         return response()->json([
             'message' => "Gerakan {$old} diganti jadi {$alt['name']} ✨",
-            'exercise' => $alt,
-            'exercises' => $exercises,
+            'exercise' => $shown[$index],
+            'exercises' => $shown,
         ]);
     }
 }

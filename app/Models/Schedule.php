@@ -148,6 +148,40 @@ class Schedule extends Model
         return array_map(fn ($p) => self::normalizePerformance((array) $p), $this->actual_performance_json ?? []);
     }
 
+    /**
+     * Peta performa terakhir per gerakan dari sesi-sesi SELESAI klien ini
+     * (kunci = ExerciseMedia::keyFor dari nama gerakan), untuk garis
+     * "Terakhir ..." di modal rencana & sesi live: pelatih bisa melihat beban
+     * terakhir tanpa pindah menu. Memindai maksimal 30 sesi selesai terbaru;
+     * kemunculan terbaru yang punya catatan beban/durasi yang menang.
+     */
+    public static function lastPerformanceMap(int $clientId, ?int $excludeScheduleId = null): array
+    {
+        $done = self::where('client_id', $clientId)->where('status', 'completed')
+            ->when($excludeScheduleId, fn ($q) => $q->where('id', '!=', $excludeScheduleId))
+            ->orderByDesc('finished_at')->orderByDesc('id')->limit(30)->get();
+
+        $map = [];
+        foreach ($done as $s) {
+            foreach ($s->normalizedPerformance() as $p) {
+                $key = ExerciseMedia::keyFor($p['name']);
+                if (isset($map[$key])) {
+                    continue;
+                }
+                $label = $p['detail_label'] ?? ($p['summary'] !== '' ? $p['summary'] : null);
+                if ($label === null) {
+                    continue;
+                }
+                $map[$key] = [
+                    'date_label' => $s->scheduled_date->translatedFormat('d M Y'),
+                    'label' => $label,
+                    'kg' => $p['kg'],
+                ];
+            }
+        }
+        return $map;
+    }
+
     public function client(): BelongsTo
     {
         return $this->belongsTo(Client::class);
