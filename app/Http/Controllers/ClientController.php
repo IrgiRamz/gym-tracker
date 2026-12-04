@@ -47,6 +47,7 @@ class ClientController extends Controller
             'pt_frequency_per_week' => ['required', Rule::in([1, 2, 3, 4, 5])],
             'activity_level' => ['required', Rule::in(array_keys(Client::ACTIVITIES))],
             'remaining_sessions' => ['required', 'integer', 'min:0', 'max:200'],
+            'is_trial' => ['nullable', 'boolean'],
             'notes' => ['nullable', 'string', 'max:1000'],
         ], [
             'name.required' => 'Nama klien wajib diisi ya.',
@@ -84,6 +85,7 @@ class ClientController extends Controller
     public function store(Request $request, AiWorkoutService $ai)
     {
         $data = $this->withProtein($this->validateClient($request));
+        $data['is_trial'] = $request->boolean('is_trial');
         $result = $ai->generate($data);
 
         $client = DB::transaction(function () use ($data, $result) {
@@ -111,6 +113,7 @@ class ClientController extends Controller
     public function update(Request $request, Client $client, AiWorkoutService $ai)
     {
         $data = $this->withProtein($this->validateClient($request));
+        $data['is_trial'] = $request->boolean('is_trial');
         $regenerate = $request->boolean('regenerate');
 
         // Panggilan AI (bisa lambat) dilakukan sebelum transaksi database
@@ -246,6 +249,27 @@ class ClientController extends Controller
     {
         $client->delete();
         return back()->with('success', 'Data klien sudah dihapus.');
+    }
+
+    /** Arsipkan klien: hilang dari daftar aktif & pemilih jadwal, data tetap tersimpan. */
+    public function archive(Client $client)
+    {
+        $client->update(['archived_at' => now()]);
+        return back()->with('success', "{$client->name} sudah dipindahkan ke Arsip 📁");
+    }
+
+    /** Keluarkan klien dari arsip (status trial/tetap tidak berubah). */
+    public function unarchive(Client $client)
+    {
+        $client->update(['archived_at' => null]);
+        return back()->with('success', "{$client->name} aktif lagi ✨");
+    }
+
+    /** Jadikan klien tetap: lepas status trial dan keluarkan dari arsip sekaligus. */
+    public function makePermanent(Client $client)
+    {
+        $client->update(['is_trial' => false, 'archived_at' => null]);
+        return back()->with('success', "{$client->name} sekarang jadi klien tetap 🎉 Jangan lupa tambah paket sesinya ya.");
     }
 
     /** Daftar gerakan pengganti satu area otot untuk satu gerakan dalam program (JSON, untuk modal Ganti Gerakan). */

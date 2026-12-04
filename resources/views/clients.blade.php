@@ -2,10 +2,15 @@
 @section('title', 'Klien - Gym Tracker by Neil')
 
 @section('content')
+@php
+    $nTetap = $clients->filter(fn ($c) => ! $c->isArchived() && ! $c->is_trial)->count();
+    $nTrial = $clients->filter(fn ($c) => ! $c->isArchived() && $c->is_trial)->count();
+    $nArsip = $clients->filter(fn ($c) => $c->isArchived())->count();
+@endphp
 <div class="d-flex justify-content-between align-items-start">
     <div>
         <div class="page-title">Klien Kamu 💕</div>
-        <div class="page-sub">{{ $clients->count() }} klien aktif</div>
+        <div class="page-sub">{{ $nTetap }} klien aktif</div>
     </div>
     <button class="btn btn-pink btn-sm" data-bs-toggle="modal" data-bs-target="#wizardModal" id="openWizard"><i class="bi bi-person-plus-fill"></i> Klien Baru</button>
 </div>
@@ -16,14 +21,24 @@
         <input type="text" id="clientSearch" class="form-control" placeholder="Cari nama" autocomplete="off">
     </div>
     <div id="clientSearchEmpty" class="text-center text-secondary py-4 d-none">Tidak ada klien yang cocok dengan pencarian "<b id="clientSearchTerm"></b>". Coba nama lain ya.</div>
+    <div class="chips mb-3" id="clientTabs">
+        <span class="chip active" data-tab="tetap">Klien ({{ $nTetap }})</span>
+        <span class="chip" data-tab="trial">Trial ({{ $nTrial }})</span>
+        <span class="chip" data-tab="arsip">Arsip ({{ $nArsip }})</span>
+    </div>
 @endif
 
 @forelse($clients as $c)
-    <div class="client-card" data-client-card data-name="{{ mb_strtolower($c->name) }}">
+    <div class="client-card" data-client-card data-group="{{ $c->isArchived() ? 'arsip' : ($c->is_trial ? 'trial' : 'tetap') }}" data-name="{{ mb_strtolower($c->name) }}">
         <button type="button" class="client-head" data-client-toggle aria-expanded="false">
             <span class="avatar">{{ mb_strtoupper(mb_substr($c->name, 0, 1)) }}</span>
             <span class="flex-grow-1" style="min-width:0">
                 <span class="fw-bold d-block text-truncate">{{ $c->name }}</span>
+                @if($c->isArchived())
+                    <span class="tag">ARSIP</span>
+                @elseif($c->is_trial)
+                    <span class="tag">TRIAL</span>
+                @endif
                 <span class="small text-secondary d-block"><i class="bi bi-whatsapp"></i> {{ $c->phone }}</span>
             </span>
             <i class="bi bi-chevron-down client-chev"></i>
@@ -55,16 +70,42 @@
             </div>
             <div class="d-flex gap-2 mt-2">
                 <button type="button" class="btn btn-soft btn-sm flex-fill" title="Edit data klien" data-bs-toggle="modal" data-bs-target="#editModal"
-                    data-client="{{ json_encode(['id' => $c->id, 'name' => $c->name, 'phone' => $c->phone, 'gender' => $c->gender, 'age' => $c->age, 'weight_kg' => (float) $c->weight_kg, 'height_cm' => $c->height_cm, 'waist_cm' => $c->waist_cm, 'goal' => $c->goal, 'goal_note' => $c->goal_note, 'body_focus' => $c->body_focus ?? [], 'pt_frequency_per_week' => (int) $c->pt_frequency_per_week, 'activity_level' => $c->activity_level ?? 'Cukup Aktif', 'remaining_sessions' => (int) $c->remaining_sessions, 'notes' => $c->notes]) }}"><i class="bi bi-pencil-fill"></i> Edit Data</button>
+                    data-client="{{ json_encode(['id' => $c->id, 'name' => $c->name, 'phone' => $c->phone, 'gender' => $c->gender, 'age' => $c->age, 'weight_kg' => (float) $c->weight_kg, 'height_cm' => $c->height_cm, 'waist_cm' => $c->waist_cm, 'goal' => $c->goal, 'goal_note' => $c->goal_note, 'body_focus' => $c->body_focus ?? [], 'pt_frequency_per_week' => (int) $c->pt_frequency_per_week, 'activity_level' => $c->activity_level ?? 'Cukup Aktif', 'remaining_sessions' => (int) $c->remaining_sessions, 'is_trial' => (bool) $c->is_trial, 'notes' => $c->notes]) }}"><i class="bi bi-pencil-fill"></i> Edit Data</button>
                 <form method="POST" action="{{ route('klien.destroy', $c) }}" data-confirm="Data {{ $c->name }} beserta seluruh jadwal dan programnya akan dihapus permanen." data-confirm-title="Hapus klien ini?">@csrf @method('DELETE')
                     <button class="btn btn-sm btn-outline-danger"><i class="bi bi-trash"></i> Hapus</button>
                 </form>
+            </div>
+            <div class="d-flex gap-2 mt-2">
+                @if($c->isArchived())
+                    <form method="POST" action="{{ route('klien.unarchive', $c) }}" class="flex-fill d-flex">@csrf
+                        <button class="btn btn-soft btn-sm flex-fill"><i class="bi bi-box-arrow-up"></i> Keluarkan dari Arsip</button>
+                    </form>
+                    @if($c->is_trial)
+                        <form method="POST" action="{{ route('klien.permanent', $c) }}" class="flex-fill d-flex">@csrf
+                            <button class="btn btn-pink btn-sm flex-fill"><i class="bi bi-person-check"></i> Jadikan Klien Tetap</button>
+                        </form>
+                    @endif
+                @else
+                    @if($c->is_trial)
+                        <form method="POST" action="{{ route('klien.permanent', $c) }}" class="flex-fill d-flex">@csrf
+                            <button class="btn btn-pink btn-sm flex-fill"><i class="bi bi-person-check"></i> Jadikan Klien Tetap</button>
+                        </form>
+                    @endif
+                    <form method="POST" action="{{ route('klien.archive', $c) }}" class="flex-fill d-flex" data-confirm="{{ $c->name }} akan dipindahkan ke Arsip. Jadwal baru tidak bisa dibuat sampai dikeluarkan lagi." data-confirm-title="Arsipkan klien ini?">@csrf
+                        <button class="btn btn-soft btn-sm flex-fill"><i class="bi bi-archive"></i> Arsipkan</button>
+                    </form>
+                @endif
             </div>
         </div></div></div>
     </div>
 @empty
     <div class="text-center text-secondary py-5">Belum ada klien. Ketuk <b>Klien Baru</b> untuk mulai ya ✨</div>
 @endforelse
+@if($clients->isNotEmpty())
+    <div id="emptyTetap" class="text-center text-secondary py-4 d-none">Belum ada klien tetap di sini.</div>
+    <div id="emptyTrial" class="text-center text-secondary py-4 d-none">Belum ada klien trial. Tambah lewat tombol <b>Klien Baru</b>, lalu aktifkan opsi klien trial ya.</div>
+    <div id="emptyArsip" class="text-center text-secondary py-4 d-none">Arsip masih kosong. Klien trial yang sesinya habis akan otomatis masuk ke sini.</div>
+@endif
 
 {{-- Wizard klien baru --}}
 <div class="modal fade" id="wizardModal" tabindex="-1" data-bs-backdrop="static">
@@ -136,6 +177,10 @@
                         <div class="form-text">Dipakai bersama frekuensi sesi untuk menentukan target protein.</div></div>
                     <div class="mb-3"><label class="form-label">Paket sesi (jumlah)</label>
                         <input name="remaining_sessions" type="number" min="0" value="3" class="form-control" inputmode="numeric" required></div>
+                    <div class="form-check form-switch mb-3">
+                        <input class="form-check-input" type="checkbox" name="is_trial" value="1" id="wTrial">
+                        <label class="form-check-label" for="wTrial"><b>Klien trial</b> <small class="text-secondary">(muncul di tab Trial; sesi habis, otomatis masuk Arsip)</small></label>
+                    </div>
                     <div class="mb-1"><label class="form-label">Catatan <small class="text-secondary fw-normal">opsional</small></label>
                         <textarea name="notes" rows="2" class="form-control" placeholder="Cedera, preferensi, dll."></textarea></div>
                 </div>
@@ -227,6 +272,10 @@
                     </div></div>
                 <div class="mb-3"><label class="form-label">Sisa paket sesi</label>
                     <input name="remaining_sessions" type="number" min="0" class="form-control" inputmode="numeric" required></div>
+                <div class="form-check form-switch mb-3">
+                    <input class="form-check-input" type="checkbox" name="is_trial" value="1" id="eTrial">
+                    <label class="form-check-label" for="eTrial"><b>Klien trial</b> <small class="text-secondary">(sesi habis, otomatis masuk Arsip)</small></label>
+                </div>
                 <div class="mb-3"><label class="form-label">Catatan <small class="text-secondary fw-normal">opsional</small></label>
                     <textarea name="notes" rows="2" class="form-control" placeholder="Cedera, preferensi, dll."></textarea></div>
 
@@ -431,18 +480,40 @@
         });
     });
 
-    // --- Cari klien: saring kartu berdasarkan nama, langsung saat mengetik ---
+    // --- Tab Klien / Trial / Arsip + cari nama: satu penyaring gabungan ---
     const clientSearch = document.getElementById('clientSearch');
-    if (clientSearch) clientSearch.addEventListener('input', () => {
-        const q = clientSearch.value.trim().toLowerCase();
+    let activeTab = 'tetap';
+    function applyClientFilter() {
+        const q = clientSearch ? clientSearch.value.trim().toLowerCase() : '';
         let visible = 0;
         document.querySelectorAll('[data-client-card]').forEach(card => {
-            const show = !q || (card.dataset.name || '').includes(q);
+            const show = card.dataset.group === activeTab && (!q || (card.dataset.name || '').includes(q));
             card.style.display = show ? '' : 'none';
             if (show) visible++;
         });
-        document.getElementById('clientSearchTerm').textContent = clientSearch.value.trim();
-        document.getElementById('clientSearchEmpty').classList.toggle('d-none', visible > 0);
+        const searchEmpty = document.getElementById('clientSearchEmpty');
+        if (searchEmpty) {
+            document.getElementById('clientSearchTerm').textContent = q;
+            searchEmpty.classList.toggle('d-none', !(q !== '' && visible === 0));
+        }
+        [['Tetap', 'tetap'], ['Trial', 'trial'], ['Arsip', 'arsip']].forEach(([suffix, group]) => {
+            const el = document.getElementById('empty' + suffix);
+            if (el) el.classList.toggle('d-none', !(activeTab === group && visible === 0 && q === ''));
+        });
+    }
+    if (clientSearch) clientSearch.addEventListener('input', applyClientFilter);
+    document.querySelectorAll('#clientTabs .chip').forEach(chip => chip.addEventListener('click', () => {
+        document.querySelectorAll('#clientTabs .chip').forEach(c => c.classList.remove('active'));
+        chip.classList.add('active');
+        activeTab = chip.dataset.tab;
+        applyClientFilter();
+    }));
+    applyClientFilter();
+
+    // --- Saklar trial di wizard: sekali centang, paket sesi langsung diisi 1 ---
+    const wTrial = document.getElementById('wTrial');
+    if (wTrial) wTrial.addEventListener('change', () => {
+        if (wTrial.checked) document.querySelector('#wizardForm [name="remaining_sessions"]').value = 1;
     });
 
     // --- Choice chips ---
@@ -553,6 +624,7 @@
         f.name.value = d.name; f.phone.value = d.phone; f.age.value = d.age ?? ''; f.weight_kg.value = d.weight_kg;
         f.height_cm.value = d.height_cm ?? ''; f.waist_cm.value = d.waist_cm ?? ''; f.goal_note.value = d.goal_note ?? '';
         f.remaining_sessions.value = d.remaining_sessions; f.notes.value = d.notes ?? '';
+        f.is_trial.checked = !!d.is_trial;
         editForm.querySelectorAll('[data-chip-group]').forEach(g => {
             const val = String(d[g.dataset.chipGroup]);
             g.querySelectorAll('.chip').forEach(c => c.classList.toggle('active', c.dataset.value === val));

@@ -18,6 +18,9 @@
 | DELETE `/klien/{client}` | ClientController@destroy | klien.destroy | auth | |
 | PATCH `/klien/{client}/berat` | ClientController@updateWeight | klien.weight | auth | |
 | POST `/klien/{client}/sesi` | ClientController@addSessions | klien.sessions | auth | tambah paket |
+| POST `/klien/{client}/arsip` | ClientController@archive | klien.archive | auth | arsipkan klien |
+| POST `/klien/{client}/keluar-arsip` | ClientController@unarchive | klien.unarchive | auth | keluarkan dari arsip |
+| POST `/klien/{client}/tetap` | ClientController@makePermanent | klien.permanent | auth | jadikan klien tetap (lepas trial + arsip) |
 | GET `/klien/{client}/riwayat` | ClientController@history | klien.history | auth | JSON history |
 | GET `/alat` · POST `/alat` | EquipmentController@index / store | alat.index, alat.store | auth | |
 | PATCH `/alat/{equipment}/toggle` · DELETE `/alat/{equipment}` | …@toggle / destroy | alat.toggle, alat.destroy | auth | |
@@ -52,7 +55,7 @@ Halaman Blade (form biasa) memakai redirect + flash `success`; endpoint JSON (`/
 
 ## 3. Manajemen Klien (`/klien`, `ClientController`, `clients.blade.php`)
 
-Daftar klien **terurut abjad nama** (`ClientController@index` memakai `orderBy('name')`) dan punya **kotak pencarian nama** (`#clientSearch`, menyaring langsung saat mengetik, ada pesan kosongnya). Kartu klien tampil **ringkas secara bawaan**: hanya avatar inisial, nama, nomor WA, dan chevron. Ketuk kepala kartu untuk membuka detail ke bawah (`.client-detail`, animasi grid 0fr→1fr, chevron berputar): tag (tujuan, tiap fokus tubuh, frekuensi, umur, lingkar perut), statistik (**Sisa sesi**, **Berat** + selisih dari log pertama, **Protein/hari** `min–max g`), catatan, dan tombol: **Lihat Program**, **History**, **BB**, **Paket**, **Edit Data**, **Hapus**. Tiap kartu bisa dibuka-tutup sendiri-sendiri.
+Daftar klien **terurut abjad nama** (`ClientController@index` memakai `orderBy('name')`), punya **kotak pencarian nama** (`#clientSearch`, menyaring langsung saat mengetik, ada pesan kosongnya), dan **tiga tab kelompok: Klien / Trial / Arsip** (`#clientTabs`, penyaring gabungan tab + nama di `applyClientFilter()`; lihat §3g). Kartu klien tampil **ringkas secara bawaan**: hanya avatar inisial, nama, nomor WA, dan chevron. Ketuk kepala kartu untuk membuka detail ke bawah (`.client-detail`, animasi grid 0fr→1fr, chevron berputar): tag (tujuan, tiap fokus tubuh, frekuensi, umur, lingkar perut), statistik (**Sisa sesi**, **Berat** + selisih dari log pertama, **Protein/hari** `min–max g`), catatan, dan tombol: **Lihat Program**, **History**, **BB**, **Paket**, **Edit Data**, **Hapus**. Tiap kartu bisa dibuka-tutup sendiri-sendiri.
 
 ### 3a. Tambah klien (wizard 3 langkah, modal `#wizardModal`)
 1. Data diri: nama, nomor WA, gender (chips), berat, tinggi (opsional), **umur (wajib, 5–100 tahun; kolom `age`, ikut dikirim ke prompt AI agar program menyesuaikan usia)**, lingkar perut (opsional, hanya bila klien nyaman diukur). Langkah 2 juga punya kolom bebas **Alasan / tujuan khusus** (`goal_note`, opsional) untuk tujuan yang tidak ada di daftar chips, dan pilihan tujuan **Persiapan Lari / Marathon**.
@@ -95,6 +98,13 @@ Dimuat saat modal dibuka via `GET /klien/{id}/riwayat` (tidak membebani halaman 
 - Hanya `status = completed`, urut **terbaru → terlama** (kalkulasi selisih beban dilakukan urut lama → baru).
 - Tiap sesi: tanggal (`translatedFormat('l, d F Y')`), jam mulai, durasi, label program, daftar gerakan dengan nama, alat, **set × repetisi aktual** (`sets_label`, mis. "4 set x 10 reps") + beban riil (kg, untuk sesi per-set = top set), baris ringkas per set (`detail_label`) bila sesi memakai format per-set, **selisih beban vs sesi sebelumnya** untuk gerakan sama (▲ hijau / ▼ oranye, dibandingkan dari top set), `coach_note`, dan tombol **"Lihat Kartu IG Story 📸"** (jika ada `share_token`) → `/progress/{token}` di tab baru (`target="_blank"`, `data-turbo="false"`).
 - Kosong → "Belum ada riwayat sesi selesai untuk klien ini. Yuk mulai sesi pertamanya dari Kalender! 🌸".
+
+### 3g. Klien trial & arsip (kolom `is_trial` + `archived_at`, migrasi `000014`)
+- Halaman Klien dibagi 3 tab: **Klien** (tetap, tidak diarsipkan), **Trial** (`is_trial`, tidak diarsipkan), **Arsip** (`archived_at` terisi, jenis apa pun). Kartu membawa `data-group` (`tetap`/`trial`/`arsip`) dan badge **TRIAL** / **ARSIP** di kepala kartu; subjudul halaman menghitung klien tetap aktif saja.
+- Menandai trial: saklar **Klien trial** di wizard tambah klien (sekali centang, paket sesi otomatis diisi 1, masih bisa diubah) dan di modal Edit. Status disimpan lewat `store()`/`update()` (`is_trial` boolean).
+- **Arsip otomatis**: di `ScheduleController@finish`, bila klien trial dan sisa sesinya menjadi 0 setelah sesi selesai, `archived_at` diisi dalam transaksi yang sama; pesan respons finish menambahkan keterangan arsip otomatis. Klien tetap TIDAK pernah diarsipkan otomatis.
+- Aksi manual di kartu (form POST + flash, arsip memakai `data-confirm`): **Arsipkan** (semua klien aktif), **Keluarkan dari Arsip**, **Jadikan Klien Tetap** (khusus trial: `is_trial=false` + `archived_at=null` sekaligus; paket sesi ditambah terpisah lewat tombol Paket).
+- Klien arsip **tidak muncul di pemilih jadwal Kalender** (`DashboardController` menyaring `archived_at` null) dan `ScheduleController@store` menolak pembuatan jadwal untuknya. Klien trial tetap bisa dijadwalkan; namanya berlabel **(Trial)** di pemilih Kalender. Data klien arsip (program, riwayat, pengukuran) tidak dihapus dan tetap bisa dibuka dari tab Arsip.
 
 ## 4. Generator program AI (`AiWorkoutService`)
 

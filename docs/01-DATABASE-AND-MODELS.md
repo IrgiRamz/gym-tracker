@@ -5,7 +5,7 @@
 > `2026_01_01_000001_create_equipments_table` · `…000002_create_clients_table` · `…000003_create_workout_programs_table` · `…000004_create_schedules_table` ·
 > `…000005_create_weight_logs_table` · `…000006_add_share_token_to_schedules_table` · `…000007_change_body_focus_to_json_on_clients_table` · `…000008_add_protein_range_to_clients_table` ·
 > `…000009_add_image_path_to_equipments_table` · `…000010_add_waist_and_goal_note_to_clients_table` · `…000011_create_exercise_media_table` ·
-> `…000012_add_age_to_clients_table` · `…000013_create_client_measurements_table`.
+> `…000012_add_age_to_clients_table` · `…000013_create_client_measurements_table` · `…000014_add_trial_and_archive_to_clients_table`.
 
 ## Diagram relasi
 
@@ -68,6 +68,8 @@ Berdiri sendiri (tanpa relasi): media dicocokkan ke gerakan program murni lewat 
 | pt_frequency_per_week | unsignedTinyInt default 2 | 1–5 |
 | activity_level | string default `Cukup Aktif` | `Baru Mulai / Santai` \| `Cukup Aktif` \| `Sangat Aktif` |
 | remaining_sessions | unsignedSmallInt default 0 | sisa paket sesi |
+| is_trial | boolean default false | klien trial (migrasi `…000014`); sesi habis → otomatis arsip |
+| archived_at | timestamp, nullable | waktu diarsipkan; null = aktif (migrasi `…000014`) |
 | **daily_protein_min** | unsignedSmallInt default 0 | batas minimal aman (gram/hari) |
 | **daily_protein_max** | unsignedSmallInt default 0 | target optimal (gram/hari) |
 | daily_protein_target | unsignedSmallInt default 0 | **kolom lama, dipertahankan = `daily_protein_max`** (kompatibilitas) |

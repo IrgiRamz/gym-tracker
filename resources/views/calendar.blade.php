@@ -281,9 +281,10 @@
         const sel = document.getElementById('fClient'), keep = sel.value;
         sel.innerHTML = '<option value="">Pilih klien...</option>' + CLIENTS.map(c => {
             let label, off = false;
-            if (c.remaining <= 0) { label = `${c.name} (Sesi Habis - 0)`; off = true; }
-            else if (c.booked >= c.remaining) { label = `${c.name} (Sisa ${c.remaining} sesi, semua sudah terjadwal)`; off = true; }
-            else label = `${c.name} (Sisa ${c.remaining} sesi)`;
+            const nm = c.trial ? `${c.name} (Trial)` : c.name;
+            if (c.remaining <= 0) { label = `${nm} (Sesi Habis - 0)`; off = true; }
+            else if (c.booked >= c.remaining) { label = `${nm} (Sisa ${c.remaining} sesi, semua sudah terjadwal)`; off = true; }
+            else label = `${nm} (Sisa ${c.remaining} sesi)`;
             return `<option value="${c.id}"${off ? ' disabled' : ''}>${esc(label)}</option>`;
         }).join('');
         if ([...sel.options].some(o => o.value === keep && !o.disabled)) sel.value = keep;

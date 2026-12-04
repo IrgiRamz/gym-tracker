@@ -36,6 +36,9 @@ Route::middleware('auth')->group(function () {
     Route::patch('/klien/{client}',[ClientController::class, 'update'])->name('klien.update');
     Route::patch('/klien/{client}/berat', [ClientController::class, 'updateWeight'])->name('klien.weight');
     Route::post('/klien/{client}/sesi', [ClientController::class, 'addSessions'])->name('klien.sessions');
+    Route::post('/klien/{client}/arsip', [ClientController::class, 'archive'])->name('klien.archive');
+    Route::post('/klien/{client}/keluar-arsip', [ClientController::class, 'unarchive'])->name('klien.unarchive');
+    Route::post('/klien/{client}/tetap', [ClientController::class, 'makePermanent'])->name('klien.permanent');
     Route::delete('/klien/{client}', [ClientController::class, 'destroy'])->name('klien.destroy');
     Route::get('/program/{program}/gerakan/{index}/alternatif', [ClientController::class, 'exerciseAlternatives'])->name('program.alternatif');
     Route::post('/program/{program}/gerakan/{index}/alternatif-ai', [ClientController::class, 'exerciseAlternativeAi'])->name('program.alternatifAi');

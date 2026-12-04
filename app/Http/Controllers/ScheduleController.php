@@ -86,6 +86,12 @@ class ScheduleController extends Controller
         $s = DB::transaction(function () use ($data) {
             $client = Client::lockForUpdate()->findOrFail($data['client_id']);
 
+            // 0) Klien arsip tidak boleh dijadwalkan sebelum dikeluarkan dari arsip
+            if ($client->isArchived()) {
+                throw ValidationException::withMessages([
+                    'client_id' => 'Klien ini sudah diarsipkan. Keluarkan dari Arsip di menu Klien dulu ya sebelum membuat jadwal.',
+                ]);
+            }
             // 1) Sisa sesi sudah habis -> tidak boleh dijadwalkan
             if ($client->remaining_sessions <= 0) {
                 throw ValidationException::withMessages([
@@ -211,7 +217,8 @@ class ScheduleController extends Controller
         $started = $schedule->started_at ?? $now;
         $minutes = max(1, (int) round($started->diffInSeconds($now) / 60));
 
-        DB::transaction(function () use ($schedule, $data, $performance, $now, $minutes) {
+        $autoArchived = false;
+        DB::transaction(function () use ($schedule, $data, $performance, $now, $minutes, &$autoArchived) {
             $schedule->update([
                 'status' => 'completed',
                 'started_at' => $schedule->started_at ?? $now,
@@ -225,6 +232,11 @@ class ScheduleController extends Controller
             if ($client->remaining_sessions > 0) {
                 $client->decrement('remaining_sessions');
             }
+            // Klien trial yang sesi trialnya habis otomatis masuk arsip.
+            if ($client->is_trial && ! $client->isArchived() && (int) $client->remaining_sessions <= 0) {
+                $client->update(['archived_at' => $now]);
+                $autoArchived = true;
+            }
         });
 
         $schedule = $schedule->fresh(['client', 'program']);
@@ -235,13 +247,18 @@ class ScheduleController extends Controller
             $sent = false;
         }
 
+        $message = $sent
+            ? 'Sesi tersimpan & laporan sudah terkirim ke WhatsApp klien 💖'
+            : 'Sesi tersimpan ✅ Tapi laporan WhatsApp belum terkirim (GoWA tidak aktif).';
+        if ($autoArchived) {
+            $message .= " Sesi trial {$schedule->client->name} sudah habis, klien otomatis masuk Arsip 📁";
+        }
+
         return response()->json([
             'schedule' => $this->payload($schedule),
             'share_token' => $schedule->share_token,
             'wa_sent' => $sent,
-            'message' => $sent
-                ? 'Sesi tersimpan & laporan sudah terkirim ke WhatsApp klien 💖'
-                : 'Sesi tersimpan ✅ Tapi laporan WhatsApp belum terkirim (GoWA tidak aktif).',
+            'message' => $message,
         ]);
     }
 }

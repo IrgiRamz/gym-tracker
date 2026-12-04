@@ -9,14 +9,20 @@ class Client extends Model
 {
     protected $fillable = [
         'name', 'phone', 'gender', 'age', 'weight_kg', 'height_cm', 'waist_cm', 'goal', 'goal_note', 'body_focus',
-        'pt_frequency_per_week', 'activity_level', 'remaining_sessions',
+        'pt_frequency_per_week', 'activity_level', 'remaining_sessions', 'is_trial', 'archived_at',
         'daily_protein_min', 'daily_protein_max', 'daily_protein_target', 'notes',
     ];
 
     public const GOALS = ['Bentuk & Kencangkan', 'Turun Berat Badan', 'Naik Massa Otot', 'Bugar & Sehat', 'Persiapan Lari / Marathon'];
     public const FOCUSES = ['Bokong (Glutes)', 'Kaki & Paha', 'Dada (Chest)', 'Punggung (Back)', 'Lengan & Bahu', 'Perut & Pinggang', 'Seluruh Tubuh'];
 
-    protected $casts = ['body_focus' => 'array'];
+    protected $casts = ['body_focus' => 'array', 'is_trial' => 'boolean', 'archived_at' => 'datetime'];
+
+    /** Klien arsip: disembunyikan dari daftar aktif & pemilih jadwal, datanya tetap tersimpan. */
+    public function isArchived(): bool
+    {
+        return $this->archived_at !== null;
+    }
 
     /** Fokus tubuh sebagai teks, mis. "Bokong (Glutes), Punggung (Back)". */
     public function focusText(): string

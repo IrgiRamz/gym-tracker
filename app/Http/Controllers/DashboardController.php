@@ -12,10 +12,12 @@ class DashboardController extends Controller
     public function index()
     {
         $clients = Client::with('activePrograms')
+            ->whereNull('archived_at') // klien arsip tidak muncul di pemilih jadwal
             ->withCount(['schedules as booked_count' => fn ($q) => $q->where('status', 'scheduled')])
             ->orderBy('name')->get()->map(fn ($c) => [
             'id' => $c->id,
             'name' => $c->name,
+            'trial' => (bool) $c->is_trial,
             'remaining' => (int) $c->remaining_sessions,
             'booked' => (int) $c->booked_count, // jadwal scheduled yang sudah dibooking
             'programs' => $c->activePrograms->map(fn ($p) => ['id' => $p->id, 'label' => $p->day_label])->values(),
