@@ -101,9 +101,16 @@
             ovWarna = b.dataset.warna;
             ovRender();
         }));
-        const ovStrip = document.getElementById('ovStrip');
-        document.getElementById('ovPrev').addEventListener('click', () => ovStrip.scrollBy({ left: -250, behavior: 'smooth' }));
-        document.getElementById('ovNext').addEventListener('click', () => ovStrip.scrollBy({ left: 250, behavior: 'smooth' }));
+        const OV_ORDER = ['klasik', 'besar', 'strip', 'daftar', 'story'];
+        function ovStep(dir) {
+            let i = OV_ORDER.indexOf(ovGaya);
+            i = (i + dir + OV_ORDER.length) % OV_ORDER.length;
+            ovGaya = OV_ORDER[i];
+            ovRender();
+            document.querySelector('.ov-item.active').scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+        }
+        document.getElementById('ovPrev').addEventListener('click', () => ovStep(-1));
+        document.getElementById('ovNext').addEventListener('click', () => ovStep(1));
     </script>
 
 </body>
