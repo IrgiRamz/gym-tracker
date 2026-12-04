@@ -73,7 +73,7 @@
         <button type="button" data-warna="ink">Gelap</button>
         <button type="button" data-warna="aksen">Aksen</button>
     </div>
-    <a class="btn" id="ovDownload" href="{{ route('progress.overlay', ['token' => $s->share_token, 'gaya' => 'klasik', 'warna' => 'putih']) }}" download="Transparan-{{ \Illuminate\Support\Str::slug($client->name) }}-klasik-putih.png">Unduh PNG Transparan</a>
+    <a class="btn" id="ovDownload" href="{{ route('progress.overlay', ['token' => $s->share_token, 'gaya' => 'klasik', 'warna' => 'putih']) }}" download="Transparan-{{ \Illuminate\Support\Str::slug($client->name) }}-klasik-putih.png">Unduh Gambar</a>
     <div class="ios-hint">Cara pakai: buka foto gym kamu, tambahkan PNG ini sebagai stiker dari galeri (di Instagram Story: stiker &gt; foto), lalu atur posisi &amp; ukurannya bebas.</div>
     <script>
         const OV_BASE = "{{ route('progress.overlay', ['token' => $s->share_token]) }}";
