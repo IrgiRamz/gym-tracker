@@ -74,6 +74,9 @@
         let ovGaya = 'klasik', ovWarna = 'putih';
         function ovUrl(g, w) { return OV_BASE + '?gaya=' + g + '&warna=' + w; }
         function ovRender() {
+            const lightBg = ovWarna === 'ink' ? 'linear-gradient(135deg, #f8fafc, #cbd5e1)' : '';
+            document.querySelector('.overlay-preview').style.background = lightBg;
+            document.querySelectorAll('.ov-thumb').forEach(th => { th.style.background = lightBg; });
             document.querySelectorAll('.ov-item').forEach(it => {
                 it.classList.toggle('active', it.dataset.gaya === ovGaya);
                 it.querySelector('img').src = ovUrl(it.dataset.gaya, ovWarna);
