@@ -66,6 +66,10 @@ body { min-height: 100vh; }
 
 /* Client card */
 .client-card { background: #fff; border: 1px solid var(--border); border-radius: 20px; padding: 14px; margin-bottom: 12px; }
+/* Baris tombol aksi kartu klien: wajib membungkus (wrap) & berbagi lebar rata,
+   tidak boleh lagi menumpuk ke kanan sampai keluar kartu di layar sempit. */
+.client-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+.client-actions > * { flex: 1 1 26%; min-width: 0; white-space: normal; line-height: 1.25; }
 .client-head { display: flex; align-items: center; gap: 12px; width: 100%; background: none; border: 0; padding: 0; text-align: left; cursor: pointer; color: inherit; font: inherit; }
 .client-chev { color: var(--muted); flex-shrink: 0; transition: transform .25s ease; }
 .client-card.open .client-chev { transform: rotate(180deg); }

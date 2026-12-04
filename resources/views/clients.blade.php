@@ -61,21 +61,21 @@
                 <div class="col-4"><div class="stat"><b style="font-size:.9rem">{{ $c->daily_protein_min && $c->daily_protein_max ? $c->daily_protein_min . '–' . $c->daily_protein_max : $c->daily_protein_target }} g</b><span>Protein/hari</span></div></div>
             </div>
             @if($c->notes)<div class="small text-secondary mb-2">📝 {{ $c->notes }}</div>@endif
-            <div class="d-flex gap-2">
-                <button class="btn btn-soft flex-fill btn-sm" data-bs-toggle="modal" data-bs-target="#programModal" data-client="{{ json_encode(['id' => $c->id, 'name' => $c->name, 'programs' => $c->activePrograms]) }}"><i class="bi bi-list-check"></i> Lihat Program</button>
+            <div class="client-actions">
+                <button class="btn btn-soft btn-sm" data-bs-toggle="modal" data-bs-target="#programModal" data-client="{{ json_encode(['id' => $c->id, 'name' => $c->name, 'programs' => $c->activePrograms]) }}"><i class="bi bi-list-check"></i> Lihat Program</button>
                 <button class="btn btn-soft btn-sm" data-bs-toggle="modal" data-bs-target="#historyModal" data-id="{{ $c->id }}" data-name="{{ $c->name }}"><i class="bi bi-clock-history"></i> History</button>
                 <button class="btn btn-soft btn-sm" data-bs-toggle="modal" data-bs-target="#weightModal" data-id="{{ $c->id }}" data-name="{{ $c->name }}" data-weight="{{ $c->weight_kg + 0 }}" data-logs="{{ json_encode($c->weightLogs->map(fn ($l) => ['d' => $l->recorded_at->format('d M Y'), 'w' => $l->weight_kg + 0])->values()) }}"><i class="bi bi-speedometer2"></i> BB</button>
                 <button class="btn btn-soft btn-sm" data-bs-toggle="modal" data-bs-target="#measureModal" data-id="{{ $c->id }}" data-name="{{ $c->name }}"><i class="bi bi-rulers"></i> Ukur</button>
                 <button class="btn btn-soft btn-sm" data-bs-toggle="modal" data-bs-target="#sessionModal" data-id="{{ $c->id }}" data-name="{{ $c->name }}"><i class="bi bi-plus-circle"></i> Paket</button>
             </div>
-            <div class="d-flex gap-2 mt-2">
+            <div class="d-flex flex-wrap gap-2 mt-2">
                 <button type="button" class="btn btn-soft btn-sm flex-fill" title="Edit data klien" data-bs-toggle="modal" data-bs-target="#editModal"
                     data-client="{{ json_encode(['id' => $c->id, 'name' => $c->name, 'phone' => $c->phone, 'gender' => $c->gender, 'age' => $c->age, 'weight_kg' => (float) $c->weight_kg, 'height_cm' => $c->height_cm, 'waist_cm' => $c->waist_cm, 'goal' => $c->goal, 'goal_note' => $c->goal_note, 'body_focus' => $c->body_focus ?? [], 'pt_frequency_per_week' => (int) $c->pt_frequency_per_week, 'activity_level' => $c->activity_level ?? 'Cukup Aktif', 'remaining_sessions' => (int) $c->remaining_sessions, 'is_trial' => (bool) $c->is_trial, 'notes' => $c->notes]) }}"><i class="bi bi-pencil-fill"></i> Edit Data</button>
                 <form method="POST" action="{{ route('klien.destroy', $c) }}" data-confirm="Data {{ $c->name }} beserta seluruh jadwal dan programnya akan dihapus permanen." data-confirm-title="Hapus klien ini?">@csrf @method('DELETE')
                     <button class="btn btn-sm btn-outline-danger"><i class="bi bi-trash"></i> Hapus</button>
                 </form>
             </div>
-            <div class="d-flex gap-2 mt-2">
+            <div class="d-flex flex-wrap gap-2 mt-2">
                 @if($c->isArchived())
                     <form method="POST" action="{{ route('klien.unarchive', $c) }}" class="flex-fill d-flex">@csrf
                         <button class="btn btn-soft btn-sm flex-fill"><i class="bi bi-box-arrow-up"></i> Keluarkan dari Arsip</button>
