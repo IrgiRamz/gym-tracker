@@ -67,31 +67,31 @@ class CardImageService
         $perf = $schedule->normalizedPerformance();
         $series = $this->chartSeries($client, $schedule);
         $latest = $client->measurements()->get()->last();
-        $nameLines = array_slice($this->wrap($client->name, 'xbold', 76, $cw), 0, 2);
+        $nameLines = array_slice($this->wrap($client->name, 'xbold', 56, $cw), 0, 2);
         $tight = count($nameLines) >= 2;
 
         // ===== Header: brand tipografis + tanggal =====
         $brand = 'GYM TRACKER';
-        $bw = $this->text($im, 38, $x, 118, $ink, 'xbold', $brand);
-        $this->text($im, 38, $x + $bw + 14, 118, $accent, 'semibold', 'by Neil');
-        $this->text($im, 28, self::W - $x, 118, $muted, 'regular', $schedule->scheduled_date->translatedFormat('d F Y'), 'right');
+        $bw = $this->text($im, 36, $x, 118, $ink, 'xbold', $brand);
+        $this->text($im, 36, $x + $bw + 14, 118, $accent, 'semibold', 'by Neil');
+        $this->text($im, 26, self::W - $x, 118, $muted, 'regular', $schedule->scheduled_date->translatedFormat('d F Y'), 'right');
         imagefilledrectangle($im, $x, 146, self::W - $x, 153, $accent);
 
         // ===== Nama klien + program =====
-        $this->text($im, 25, $x, 226, $muted, 'semibold', 'SESI SELESAI');
-        $baseline = 322;
+        $this->text($im, 23, $x, 222, $muted, 'semibold', 'SESI SELESAI');
+        $baseline = 300;
         foreach ($nameLines as $line) {
-            $this->text($im, 76, $x, $baseline, $ink, 'xbold', $line);
-            $baseline += 92;
+            $this->text($im, 56, $x, $baseline, $ink, 'xbold', $line);
+            $baseline += 68;
         }
-        $y = $baseline - 92 + 24; // bawah nama
+        $y = $baseline - 68 + 20; // bawah nama
         $program = $schedule->program?->day_label ?? 'Latihan Bersama PT';
-        $pSize = 34;
-        while ($pSize > 27 && $this->textWidth($pSize, 'semibold', $program) > $cw) {
+        $pSize = 30;
+        while ($pSize > 24 && $this->textWidth($pSize, 'semibold', $program) > $cw) {
             $pSize -= 2;
         }
-        $this->text($im, $pSize, $x, $y + 40, $accent, 'semibold', $this->fit($program, 'semibold', $pSize, $cw));
-        $y += 40 + 18;
+        $this->text($im, $pSize, $x, $y + 36, $accent, 'semibold', $this->fit($program, 'semibold', $pSize, $cw));
+        $y += 36 + 16;
 
         // ===== Statistik: durasi, sesi ke, jumlah gerakan =====
         $stats = [
@@ -99,26 +99,26 @@ class CardImageService
             [$sessionNo . '/' . $sessionTotal, 'SESI KE'],
             [count($perf) . '', 'GERAKAN'],
         ];
-        $y += 26;
+        $y += 24;
         $bw3 = intdiv($cw - 40, 3);
         foreach ($stats as $i => [$val, $lab]) {
             $bx = $x + $i * ($bw3 + 20);
-            $this->rrect($im, $bx, $y, $bx + $bw3, $y + 148, 26, $soft);
-            $this->statValue($im, $bx, $bw3, $y + 78, $ink, $val);
-            $this->text($im, 22, $bx + $bw3 / 2, $y + 118, $muted, 'semibold', $lab, 'center');
+            $this->rrect($im, $bx, $y, $bx + $bw3, $y + 126, 26, $soft);
+            $this->statValue($im, $bx, $bw3, $y + 66, $ink, $val);
+            $this->text($im, 20, $bx + $bw3 / 2, $y + 98, $muted, 'semibold', $lab, 'center');
         }
-        $y += 148;
+        $y += 126;
 
         // ===== Grafik kenaikan =====
         if ($series) {
             $delta = $series['points'][count($series['points']) - 1]['value'] - $series['points'][0]['value'];
             $deltaTxt = ($delta > 0 ? '+' : '') . $this->fmt($delta) . ' ' . $series['unit'];
-            $this->text($im, 25, $x, $y + 56, $muted, 'semibold', 'GRAFIK KENAIKAN');
-            $this->text($im, 30, self::W - $x, $y + 58, $accent, 'bold', $deltaTxt, 'right');
-            $this->text($im, 34, $x, $y + 108, $ink, 'bold', $series['title']);
-            $chartH = $tight ? 184 : 216;
-            $this->drawChart($im, $x, $y + 132, $cw, $chartH, $series['points'], $accent, $muted, $faint, $ink);
-            $y += 132 + $chartH + 30;
+            $this->text($im, 23, $x, $y + 52, $muted, 'semibold', 'GRAFIK KENAIKAN');
+            $this->text($im, 27, self::W - $x, $y + 54, $accent, 'bold', $deltaTxt, 'right');
+            $this->text($im, 30, $x, $y + 100, $ink, 'bold', $series['title']);
+            $chartH = $tight ? 176 : 208;
+            $this->drawChart($im, $x, $y + 122, $cw, $chartH, $series['points'], $accent, $muted, $faint, $ink);
+            $y += 122 + $chartH + 34;
         }
 
         // ===== Highlight gerakan: nama + beban TERBERAT saja (tanpa rincian set) =====
@@ -136,17 +136,17 @@ class CardImageService
                 $cap = max(4, $cap - 1);
             }
             $shown = array_slice($perf, 0, $cap);
-            $this->text($im, 25, $x, $y + 56, $muted, 'semibold', 'HIGHLIGHT GERAKAN & BEBAN HARI INI');
-            $y += 84;
+            $this->text($im, 23, $x, $y + 52, $muted, 'semibold', 'HIGHLIGHT GERAKAN & BEBAN HARI INI');
+            $y += 78;
             foreach ($shown as $i => $p) {
                 [$pillTxt, $pillW] = $this->pill($p);
                 $nameW = $cw - $pillW - 30;
-                $this->text($im, 35, $x, $y + 44, $ink, 'semibold', $this->fit($p['name'], 'semibold', 35, $nameW));
+                $this->text($im, 30, $x, $y + 40, $ink, 'semibold', $this->fit($p['name'], 'semibold', 30, $nameW));
                 if ($pillTxt !== '') {
-                    $this->rrect($im, self::W - $x - $pillW, $y + 8, self::W - $x, $y + 58, 25, $accent);
-                    $this->text($im, 28, self::W - $x - $pillW / 2, $y + 44, $white, 'bold', $pillTxt, 'center');
+                    $this->rrect($im, self::W - $x - $pillW, $y + 9, self::W - $x, $y + 51, 21, $accent);
+                    $this->text($im, 25, self::W - $x - $pillW / 2, $y + 39, $white, 'bold', $pillTxt, 'center');
                 }
-                $y += 76;
+                $y += 70;
                 if ($i < count($shown) - 1) {
                     imagefilledrectangle($im, $x, $y - 11, self::W - $x, $y - 10, $faint);
                 }
@@ -171,30 +171,30 @@ class CardImageService
                 $mStats[] = [$this->fmt((float) $latest->muscle_whole) . '%', 'OTOT RANGKA'];
             }
             $mStats = array_slice($mStats, 0, 3);
-            if ($y + 62 + 44 + 140 <= self::FOOTER_Y - 24) {
+            if ($y + 58 + 40 + 124 <= self::FOOTER_Y - 48) {
                 // Bentuk kotak statistik (lega)
-                $this->text($im, 25, $x, $y + 62, $muted, 'semibold', 'PENGUKURAN TERAKHIR');
-                $this->text($im, 26, self::W - $x, $y + 64, $muted, 'regular', $latest->measured_at->translatedFormat('d M Y'), 'right');
-                $y += 62 + 26;
+                $this->text($im, 23, $x, $y + 58, $muted, 'semibold', 'PENGUKURAN TERAKHIR');
+                $this->text($im, 23, self::W - $x, $y + 60, $muted, 'regular', $latest->measured_at->translatedFormat('d M Y'), 'right');
+                $y += 58 + 24;
                 $mw = intdiv($cw - (count($mStats) - 1) * 20, count($mStats));
                 foreach ($mStats as $i => [$val, $lab]) {
                     $bx = $x + $i * ($mw + 20);
-                    $this->rrect($im, $bx, $y, $bx + $mw, $y + 140, 26, $soft);
-                    $this->statValue($im, $bx, $mw, $y + 74, $ink, $val);
-                    $this->text($im, 22, $bx + $mw / 2, $y + 112, $muted, 'semibold', $lab, 'center');
+                    $this->rrect($im, $bx, $y, $bx + $mw, $y + 124, 26, $soft);
+                    $this->statValue($im, $bx, $mw, $y + 64, $ink, $val);
+                    $this->text($im, 20, $bx + $mw / 2, $y + 96, $muted, 'semibold', $lab, 'center');
                 }
-                $y += 140;
-            } elseif ($y + 62 + 92 <= self::FOOTER_Y - 16) {
+                $y += 124;
+            } elseif ($y + 58 + 84 <= self::FOOTER_Y - 40) {
                 // Bentuk ringkas: nilai besar berjajar tanpa kotak
-                $this->text($im, 25, $x, $y + 62, $muted, 'semibold', 'PENGUKURAN TERAKHIR • ' . strtoupper($latest->measured_at->translatedFormat('d M Y')));
-                $y += 62 + 14;
+                $this->text($im, 23, $x, $y + 58, $muted, 'semibold', 'PENGUKURAN TERAKHIR • ' . strtoupper($latest->measured_at->translatedFormat('d M Y')));
+                $y += 58 + 14;
                 $mw = intdiv($cw, count($mStats));
                 foreach ($mStats as $i => [$val, $lab]) {
                     $cx = $x + $i * $mw;
-                    $this->text($im, 38, $cx, $y + 44, $ink, 'xbold', $val);
-                    $this->text($im, 20, $cx, $y + 78, $muted, 'semibold', $lab);
+                    $this->text($im, 33, $cx, $y + 40, $ink, 'xbold', $val);
+                    $this->text($im, 19, $cx, $y + 70, $muted, 'semibold', $lab);
                 }
-                $y += 92;
+                $y += 84;
             }
         }
 
@@ -218,8 +218,8 @@ class CardImageService
         // ===== Footer =====
         $fy = self::FOOTER_Y;
         imagefilledrectangle($im, $x, $fy, self::W - $x, $fy + 2, $faint);
-        $this->text($im, 33, self::W / 2, $fy + 62, $ink, 'bold', 'Personal Trainer: Coach Neil', 'center');
-        $this->text($im, 25, self::W / 2, $fy + 106, $muted, 'regular', 'Gym Tracker by Neil', 'center');
+        $this->text($im, 27, self::W / 2, $fy + 58, $ink, 'bold', 'Personal Trainer: Coach Neil', 'center');
+        $this->text($im, 21, self::W / 2, $fy + 96, $muted, 'regular', 'Gym Tracker by Neil', 'center');
 
         ob_start();
         imagepng($im);
@@ -318,8 +318,8 @@ class CardImageService
             if ($i === 0 || $i === $n - 1) {
                 $align = $i === 0 ? 'left' : 'right';
                 $vx = $i === 0 ? $cx - 6 : $cx + 6;
-                $this->text($im, 29, $vx, $cy - 22, $ink, 'bold', $this->fmt($p['value']), $align);
-                $this->text($im, 23, $cx, $bottom + 34, $muted, 'regular', $p['label'], 'center');
+                $this->text($im, 26, $vx, $cy - 20, $ink, 'bold', $this->fmt($p['value']), $align);
+                $this->text($im, 21, $cx, $bottom + 32, $muted, 'regular', $p['label'], 'center');
             }
         }
     }
@@ -334,14 +334,14 @@ class CardImageService
         } else {
             return ['', 0];
         }
-        return [$t, (int) $this->textWidth(27, 'bold', $t) + 40];
+        return [$t, (int) $this->textWidth(25, 'bold', $t) + 36];
     }
 
     /** Nilai statistik di tengah kotak; ukuran huruf mengecil otomatis sampai muat. */
     private function statValue($im, int $bx, int $bw, int $baseline, $color, string $val): void
     {
-        $size = 48;
-        while ($size > 30 && $this->textWidth($size, 'xbold', $val) > $bw - 24) {
+        $size = 38;
+        while ($size > 26 && $this->textWidth($size, 'xbold', $val) > $bw - 24) {
             $size -= 2;
         }
         $this->text($im, $size, $bx + $bw / 2, $baseline, $color, 'xbold', $val, 'center');
