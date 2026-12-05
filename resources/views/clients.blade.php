@@ -806,7 +806,7 @@
             let html = d.alternatives.length ? d.alternatives.map(a => `
                 <button type="button" class="btn btn-soft w-100 text-start mb-2" data-add-pick="${escP(a.name)}">
                     <span class="fw-bold d-block">${escP(a.name)}</span>
-                    <span class="small text-secondary">${escP(a.sets_reps)}${a.target_kg > 0 ? ' &middot; ' + escP(a.target_kg) + ' kg' : ''} &middot; ${escP(a.equipment)}</span>
+                    <span class="small text-secondary">${escP(a.sets_reps)}${a.target_kg > 0 ? ' &middot; ' + escP(a.target_kg) + ' kg' : ''} &middot; ${escP(a.equipment)}</span>${a.muscle ? `<span class="small d-block" style="color:var(--pink-dark)">\u{1F3AF} Melatih: ${escP(a.muscle)}</span>` : ''}
                 </button>`).join('')
                 : '<div class="text-center text-secondary py-3">Semua gerakan pustaka untuk area ini sudah ada di sesi, atau alatnya belum tersedia.</div>';
             html += `<div class="mt-3"><div data-add-ai-list></div>
@@ -833,7 +833,7 @@
                 document.querySelector('#addExerciseBody [data-add-ai-list]').insertAdjacentHTML('afterbegin', `
                 <button type="button" class="btn btn-soft w-100 text-start mb-2" data-add-pick-ai="${escP(a.name)}">
                     <span class="fw-bold d-block">${escP(a.name)} <span class="badge rounded-pill" style="background:var(--pink)">Baru dari AI</span></span>
-                    <span class="small text-secondary">${escP(a.sets_reps)}${a.target_kg > 0 ? ' &middot; ' + escP(a.target_kg) + ' kg' : ''} &middot; ${escP(a.equipment)}</span>
+                    <span class="small text-secondary">${escP(a.sets_reps)}${a.target_kg > 0 ? ' &middot; ' + escP(a.target_kg) + ' kg' : ''} &middot; ${escP(a.equipment)}</span>${a.muscle ? `<span class="small d-block" style="color:var(--pink-dark)">\u{1F3AF} Melatih: ${escP(a.muscle)}</span>` : ''}
                 </button>`);
             } catch (err) { toast(err.message || 'AI belum bisa membuat gerakan baru.', 'danger'); }
             aiBtn.disabled = false; aiBtn.innerHTML = label;
@@ -866,11 +866,11 @@
             const d = await api(`/program/${programId}/gerakan/${index}/alternatif`);
             if (!swapCtx) return;
             const cur = d.current;
-            let html = cur ? `<div class="small text-secondary mb-1">Gerakan sekarang:</div><div class="ex-row mb-3"><div class="fw-bold">${escP(cur.name)}</div><div class="small">${escP(cur.sets_reps)} &middot; ${escP(cur.equipment)}</div></div><div class="small text-secondary mb-1">Pilih pengganti (otot yang sama, alat yang tersedia):</div>` : '';
+            let html = cur ? `<div class="small text-secondary mb-1">Gerakan sekarang:</div><div class="ex-row mb-3"><div class="fw-bold">${escP(cur.name)}</div><div class="small">${escP(cur.sets_reps)} &middot; ${escP(cur.equipment)}</div>${cur.muscle ? `<div class="small" style="color:var(--pink-dark)">\u{1F3AF} Melatih: ${escP(cur.muscle)}</div>` : ''}</div><div class="small text-secondary mb-1">Pilih pengganti (otot yang sama, alat yang tersedia):</div>` : '';
             html += d.alternatives.length ? d.alternatives.map(a => `
                 <button type="button" class="btn btn-soft w-100 text-start mb-2" data-swap-pick="${escP(a.name)}">
                     <span class="fw-bold d-block">${escP(a.name)}</span>
-                    <span class="small text-secondary">${escP(a.sets_reps)}${a.target_kg > 0 ? ' &middot; ' + escP(a.target_kg) + ' kg' : ''} &middot; ${escP(a.equipment)}</span>
+                    <span class="small text-secondary">${escP(a.sets_reps)}${a.target_kg > 0 ? ' &middot; ' + escP(a.target_kg) + ' kg' : ''} &middot; ${escP(a.equipment)}</span>${a.muscle ? `<span class="small d-block" style="color:var(--pink-dark)">\u{1F3AF} Melatih: ${escP(a.muscle)}</span>` : ''}
                 </button>`).join('')
                 : '<div class="text-center text-secondary py-3">Belum ada gerakan alternatif lain untuk otot ini dengan alat yang tersedia.</div>';
             swapCtx.shown = [cur?.name, ...d.alternatives.map(a => a.name)].filter(Boolean);
@@ -897,7 +897,7 @@
                 document.querySelector('#swapExerciseBody [data-swap-ai-list]').insertAdjacentHTML('afterbegin', `
                 <button type="button" class="btn btn-soft w-100 text-start mb-2" data-swap-pick-ai="${escP(a.name)}">
                     <span class="fw-bold d-block">${escP(a.name)} <span class="badge rounded-pill" style="background:var(--pink)">Baru dari AI</span></span>
-                    <span class="small text-secondary">${escP(a.sets_reps)}${a.target_kg > 0 ? ' &middot; ' + escP(a.target_kg) + ' kg' : ''} &middot; ${escP(a.equipment)}</span>
+                    <span class="small text-secondary">${escP(a.sets_reps)}${a.target_kg > 0 ? ' &middot; ' + escP(a.target_kg) + ' kg' : ''} &middot; ${escP(a.equipment)}</span>${a.muscle ? `<span class="small d-block" style="color:var(--pink-dark)">\u{1F3AF} Melatih: ${escP(a.muscle)}</span>` : ''}
                 </button>`);
             } catch (err) { toast(err.message || 'AI belum bisa membuat gerakan baru.', 'danger'); }
             aiBtn.disabled = false; aiBtn.innerHTML = label;

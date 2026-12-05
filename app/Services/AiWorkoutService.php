@@ -568,6 +568,75 @@ class AiWorkoutService
         }
     }
 
+    /**
+     * Otot spesifik yang dilatih tiap gerakan pustaka (kunci = ExerciseMedia::keyFor).
+     * Ditampilkan sebagai info "Melatih: ..." di modal pilih gerakan saat sesi,
+     * agar pelatih & klien tahu gerakan ini melatih otot apa.
+     */
+    private function muscleDetails(): array
+    {
+        return [
+            'bicep curl' => 'Bisep (lengan atas bagian depan)',
+            'cable crunch' => 'Perut (otot perut bagian depan)',
+            'cable fly' => 'Dada (pektoral)',
+            'cable kickback' => 'Bokong (gluteus maximus)',
+            'cable woodchopper' => 'Perut samping (oblik)',
+            'calf raise' => 'Betis',
+            'calf raises' => 'Betis',
+            'chest press' => 'Dada, bahu depan, dan trisep',
+            'chest press machine' => 'Dada, bahu depan, dan trisep',
+            'bench press' => 'Dada, bahu depan, dan trisep',
+            'dumbbell bench press' => 'Dada, bahu depan, dan trisep',
+            'incline dumbbell press' => 'Dada atas, bahu depan, dan trisep',
+            'pec deck' => 'Dada (pektoral)',
+            'deadlift' => 'Punggung bawah, bokong, dan paha belakang',
+            'romanian deadlift' => 'Paha belakang (hamstring), bokong, dan punggung bawah',
+            'dumbbell row' => 'Punggung tengah dan lebar (lat), bisep',
+            'seated row' => 'Punggung tengah, bisep',
+            'seated cable row' => 'Punggung tengah, bisep',
+            'lat pulldown' => 'Punggung lebar (latissimus dorsi), bisep',
+            'straight arm pulldown' => 'Punggung lebar (latissimus dorsi)',
+            'dumbbell shoulder press' => 'Bahu (deltoid), trisep',
+            'shoulder press machine' => 'Bahu (deltoid), trisep',
+            'front raise' => 'Bahu depan (deltoid anterior)',
+            'lateral raise' => 'Bahu samping (deltoid medial)',
+            'goblet squat' => 'Paha depan (quadriceps), bokong',
+            'squat' => 'Paha depan (quadriceps), bokong',
+            'barbell squat' => 'Paha depan (quadriceps), bokong',
+            'smith machine squat' => 'Paha depan (quadriceps), bokong',
+            'hack squat' => 'Paha depan (quadriceps)',
+            'leg press' => 'Paha depan (quadriceps), bokong',
+            'leg curl' => 'Paha belakang (hamstring)',
+            'leg extension' => 'Paha depan (quadriceps)',
+            'lunges' => 'Paha depan, bokong, dan betis',
+            'walking lunges' => 'Paha depan, bokong, dan betis',
+            'hip thrust' => 'Bokong (gluteus maximus), paha belakang',
+            'russian twist' => 'Perut samping (oblik), perut',
+            'triceps extension' => 'Trisep (lengan atas bagian belakang)',
+            'triceps pushdown' => 'Trisep (lengan atas bagian belakang)',
+            'plank' => 'Perut (core)',
+            'wall sit' => 'Paha depan (quadriceps)',
+        ];
+    }
+
+    /**
+     * Info otot yang dilatih satu gerakan: otot spesifik dari peta pustaka bila
+     * dikenal; bila tidak, area ototnya (dari aturan nama/pustaka); null bila
+     * benar-benar tidak dikenal agar UI cukup tidak menampilkan apa pun.
+     */
+    public function muscleFor(string $name, string $dayLabel = ''): ?string
+    {
+        $map = $this->muscleDetails();
+        $key = ExerciseMedia::keyFor($name);
+        if (isset($map[$key])) {
+            return $map[$key];
+        }
+        $equipments = Equipment::where('is_available', true)->pluck('name')->all();
+        $lib = $this->buildLibrary($equipments, false);
+        $area = $this->muscleAreaFor($name, $dayLabel, $lib);
+        return $area === 'Seluruh Tubuh' ? null : $area;
+    }
+
     /** Daftar area otot yang dikenal pustaka (untuk pilihan Tambah Gerakan). */
     public function areas(): array
     {

@@ -277,9 +277,10 @@ class ClientController extends Controller
     {
         $program->loadMissing('client');
         $exercises = $program->exercises_json ?? [];
+        $current = $exercises[$index] ?? null;
         return response()->json([
-            'current' => $exercises[$index] ?? null,
-            'alternatives' => $ai->alternativesFor($program->client, $program->day_label, $exercises, $index),
+            'current' => $current ? $this->withMuscle($ai, [$current], $program->day_label)[0] : null,
+            'alternatives' => $this->withMuscle($ai, $ai->alternativesFor($program->client, $program->day_label, $exercises, $index), $program->day_label),
         ]);
     }
 
@@ -296,7 +297,7 @@ class ClientController extends Controller
         if (! $new) {
             return response()->json(['message' => 'AI belum bisa membuat gerakan baru saat ini. Coba lagi sebentar ya.'], 422);
         }
-        return response()->json(['exercise' => $new]);
+        return response()->json(['exercise' => $this->withMuscle($ai, [$new], $program->day_label)[0]]);
     }
 
     /** Alternatif gerakan dari satu area otot (JSON, untuk modal Tambah Gerakan di kedua halaman). */
@@ -305,6 +306,12 @@ class ClientController extends Controller
     {
         $entries = Schedule::lastPerformanceEntries($client->id);
         return array_map(fn ($x) => $x + ['last' => Schedule::lastForName($entries, (string) ($x['name'] ?? ''))], $exercises);
+    }
+
+    /** Sematkan info otot yang dilatih tiap gerakan (baris "Melatih: ..." di modal pilih gerakan). */
+    private function withMuscle(AiWorkoutService $ai, array $exercises, string $dayLabel = ''): array
+    {
+        return array_map(fn ($x) => $x + ['muscle' => $ai->muscleFor((string) ($x['name'] ?? ''), $dayLabel)], $exercises);
     }
 
     public function areaAlternatives(Request $request, AiWorkoutService $ai): JsonResponse
@@ -316,7 +323,7 @@ class ClientController extends Controller
             'exclude.*' => ['string', 'max:100'],
         ]);
         $client = Client::findOrFail($data['client_id']);
-        return response()->json(['alternatives' => $this->withLast($client, $ai->alternativesForArea($client, $data['area'], $data['exclude'] ?? []))]);
+        return response()->json(['alternatives' => $this->withMuscle($ai, $this->withLast($client, $ai->alternativesForArea($client, $data['area'], $data['exclude'] ?? [])), $data['area'])]);
     }
 
     /** Buat satu gerakan baru dengan AI untuk satu area otot (JSON, untuk modal Tambah Gerakan). */
@@ -333,7 +340,7 @@ class ClientController extends Controller
         if (! $new) {
             return response()->json(['message' => 'AI belum bisa membuat gerakan baru saat ini. Coba lagi sebentar ya.'], 422);
         }
-        return response()->json(['exercise' => $this->withLast($client, [$new])[0]]);
+        return response()->json(['exercise' => $this->withMuscle($ai, $this->withLast($client, [$new]), $data['area'])[0]]);
     }
 
     /** Alternatif mengganti gerakan berdasarkan nama saja (JSON, untuk gerakan tambahan khusus sesi di live session). */
@@ -347,7 +354,7 @@ class ClientController extends Controller
         ]);
         $client = Client::findOrFail($data['client_id']);
         [$area, $alternatives] = $ai->alternativesForName($client, $data['name'], $data['exclude'] ?? []);
-        return response()->json(['area' => $area, 'alternatives' => $this->withLast($client, $alternatives)]);
+        return response()->json(['area' => $area, 'alternatives' => $this->withMuscle($ai, $this->withLast($client, $alternatives))]);
     }
 
     /** Tambah SATU gerakan ke program (manual oleh pelatih dari Lihat Program). */
