@@ -3,7 +3,9 @@
 namespace App\Http\Controllers;
 
 use App\Models\Client;
+use App\Models\Equipment;
 use App\Models\Schedule;
+use App\Services\AiWorkoutService;
 use App\Services\GowaWhatsappService;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
@@ -33,6 +35,9 @@ class ScheduleController extends Controller
             // Tambahkan nilai default set & repetisi (dipecah dari teks target "3 x 12") untuk input live session,
             // plus info performa terakhir gerakan itu dari sesi selesai sebelumnya (garis "Terakhir ...").
             'exercises' => collect($s->program?->exercises_json ?? [])->map(function ($x) use ($lastEntries) {
+                // Seragamkan nama varian lama ke nama dasar + variasi alat (mis. program lama
+                // "Dumbbell Shoulder Press" tampil sebagai "Shoulder Press" + chip variasi).
+                $x = app(AiWorkoutService::class)->normalizeExercise($x, Equipment::where('is_available', true)->pluck('name')->all());
                 [$sets, $reps] = Schedule::parseSetsReps($x['sets_reps'] ?? '');
                 return $x + [
                     'default_sets' => $sets, 'default_reps' => $reps,
@@ -165,6 +170,7 @@ class ScheduleController extends Controller
         $data = $request->validate([
             'performance' => ['nullable', 'array'],
             'performance.*.name' => ['required', 'string', 'max:150'],
+            'performance.*.variation' => ['nullable', 'string', 'max:30'],
             'performance.*.equipment' => ['nullable', 'string', 'max:150'],
             'performance.*.sets' => ['nullable', 'integer', 'min:0', 'max:99'],
             'performance.*.reps' => ['nullable', 'string', 'max:20'],
@@ -194,6 +200,7 @@ class ScheduleController extends Controller
                 return [
                     'name' => $p['name'],
                     'equipment' => $p['equipment'] ?? null,
+                    'variation' => $p['variation'] ?? null,
                     'sets' => $sets,
                     'reps' => $reps,
                     'sets_reps' => $reps !== null ? "{$sets} x {$reps}" : "{$sets} set",
@@ -206,6 +213,7 @@ class ScheduleController extends Controller
             return [
                 'name' => $p['name'],
                 'equipment' => $p['equipment'] ?? null,
+                'variation' => $p['variation'] ?? null,
                 'sets' => $sets,
                 'reps' => $reps,
                 'sets_reps' => ($sets && $reps !== null) ? "{$sets} x {$reps}" : ($p['sets_reps'] ?? ''), // kompatibilitas format lama

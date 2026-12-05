@@ -372,9 +372,9 @@ class ClientController extends Controller
             return response()->json(['message' => 'Gerakan itu tidak valid (harus memakai alat yang tersedia).'], 422);
         }
         $exercises = $program->exercises_json ?? [];
-        $newKey = ExerciseMedia::keyFor($alt['name']);
+        $newKey = $ai->exerciseKey($alt['name']);
         foreach ($exercises as $x) {
-            if (ExerciseMedia::keyFor((string) ($x['name'] ?? '')) === $newKey) {
+            if ($ai->exerciseKey((string) ($x['name'] ?? '')) === $newKey) {
                 return response()->json(['message' => 'Gerakan itu sudah ada di sesi ini.'], 422);
             }
         }
@@ -451,9 +451,9 @@ class ClientController extends Controller
             if (! $alt) {
                 return response()->json(['message' => 'Gerakan pengganti itu tidak valid (harus memakai alat yang tersedia).'], 422);
             }
-            $newKey = ExerciseMedia::keyFor($alt['name']);
+            $newKey = $ai->exerciseKey($alt['name']);
             foreach ($exercises as $i => $x) {
-                if ($i !== $index && ExerciseMedia::keyFor((string) ($x['name'] ?? '')) === $newKey) {
+                if ($i !== $index && $ai->exerciseKey((string) ($x['name'] ?? '')) === $newKey) {
                     return response()->json(['message' => 'Gerakan itu sudah ada di sesi ini.'], 422);
                 }
             }

@@ -371,11 +371,12 @@
     // Satu kartu gerakan di live session.
     function exCardHtml(x, i) {
         return `
-            <div class="ex-row position-relative" data-i="${i}" data-name="${esc(x.name)}" data-equipment="${esc(x.equipment)}" data-sets-reps="${esc(x.sets_reps)}" data-timed="${x.timed ? '1' : ''}">
+            <div class="ex-row position-relative" data-i="${i}" data-name="${esc(x.name)}" data-equipment="${esc(x.equipment)}" data-variation="${esc(x.variation ?? '')}" data-sets-reps="${esc(x.sets_reps)}" data-timed="${x.timed ? '1' : ''}">
                 ${(EXERCISE_MEDIA[mvKey(x.name)] || EQUIPMENT_IMAGES[x.equipment]) ? `<div class="position-absolute top-0 end-0 m-2 d-flex gap-1">${EXERCISE_MEDIA[mvKey(x.name)] ? `<button type="button" class="btn btn-soft btn-sm" title="Lihat contoh gerakan" data-mv-play="${esc(x.name)}"><i class="bi bi-play-circle"></i></button>` : ''}${EQUIPMENT_IMAGES[x.equipment] ? `<button type="button" class="btn btn-soft btn-sm" title="Lihat foto alat" data-eq-photo="${esc(x.equipment)}"><i class="bi bi-eye"></i></button>` : ''}</div>` : ''}
                 <div class="fw-bold">${esc(x.name)}${x.extra ? ' <span class="badge rounded-pill" style="background:var(--pink)">Tambahan</span>' : ''}</div>
-                <div class="small text-secondary mb-2">Target ${esc(x.sets_reps)}${x.target_kg > 0 ? ' &middot; ' + esc(x.target_kg) + ' kg' : ''} &middot; ${esc(x.equipment)}</div>
-                ${x.last ? `<div class="small text-secondary mb-2"><i class="bi bi-clock-history"></i> Terakhir${x.last.via ? ` (${esc(x.last.via)})` : ''} ${esc(x.last.date_label)}${x.last.per_set ? ' (S = Set)' : ''}: ${esc(x.last.label)}</div>` : ''}
+                <div class="small text-secondary mb-2 ex-target">Target ${esc(x.sets_reps)}${x.target_kg > 0 ? ' &middot; ' + esc(x.target_kg) + ' kg' : ''} &middot; ${esc(x.equipment)}</div>
+                ${(x.variations && x.variations.length > 1) ? `<div class="d-flex flex-wrap align-items-center gap-1 mb-2"><span class="small text-secondary me-1">Variasi:</span>${x.variations.map(v => `<button type="button" class="btn btn-sm ${v.label === x.variation ? 'btn-pink' : 'btn-soft'}" data-var-pick="${esc(v.label)}">${esc(v.label)}</button>`).join('')}</div>` : ''}
+                ${x.last ? `<div class="small text-secondary mb-2"><i class="bi bi-clock-history"></i> Terakhir${x.last.via ? ` (${esc(x.last.via)})` : (x.last.variation ? ` (${esc(x.last.variation)})` : '')} ${esc(x.last.date_label)}${x.last.per_set ? ' (S = Set)' : ''}: ${esc(x.last.label)}</div>` : ''}
                 <div class="set-rows">
                     ${Array.from({ length: Math.min(Math.max(x.default_sets || 3, 1), 8) }, () => setRowHtml(x.default_reps ?? '', x.target_kg || 0, !!x.timed)).join('')}
                 </div>
@@ -557,6 +558,39 @@
             body.innerHTML = '<div class="text-center text-danger py-4">Pengganti belum bisa dimuat. Coba lagi ya.</div>';
         }
     }
+    // --- Variasi alat: satu gerakan dasar, alatnya dipilih saat sesi (chip di kartu live & modal rencana) ---
+    document.getElementById('liveExercises').addEventListener('click', e => {
+        const chip = e.target.closest('[data-var-pick]');
+        if (!chip || !live) return;
+        const card = chip.closest('.ex-row');
+        const x = live.exercises[+card.dataset.i];
+        const v = x?.variations?.find(v => v.label === chip.dataset.varPick);
+        if (!x || !v) return;
+        x.variation = v.label;
+        x.equipment = v.equipment;
+        if (v.target_kg > 0) x.target_kg = v.target_kg;
+        card.dataset.variation = v.label;
+        card.dataset.equipment = v.equipment;
+        card.querySelectorAll('[data-var-pick]').forEach(c => {
+            c.classList.toggle('btn-pink', c.dataset.varPick === v.label);
+            c.classList.toggle('btn-soft', c.dataset.varPick !== v.label);
+        });
+        const tl = card.querySelector('.ex-target');
+        if (tl) tl.innerHTML = `Target ${esc(x.sets_reps)}${x.target_kg > 0 ? ' &middot; ' + esc(x.target_kg) + ' kg' : ''} &middot; ${esc(x.equipment)}`;
+        const eqBtn = card.querySelector('[data-eq-photo]');
+        if (eqBtn) eqBtn.dataset.eqPhoto = v.equipment;
+    });
+    document.getElementById('planList').addEventListener('click', e => {
+        const chip = e.target.closest('[data-plan-var]');
+        if (!chip || !planCtx) return;
+        const x = planCtx.exercises[+chip.dataset.planVar];
+        const v = x?.variations?.find(v => v.label === chip.dataset.varLabel);
+        if (!x || !v) return;
+        x.variation = v.label;
+        x.equipment = v.equipment;
+        if (v.target_kg > 0) x.target_kg = v.target_kg;
+        renderPlan();
+    });
     document.getElementById('swapExerciseBody').addEventListener('click', async e => {
         const aiBtn = e.target.closest('[data-swap-ai]');
         if (aiBtn && swapCtx) {
@@ -621,7 +655,7 @@
         save(id, base, exercises) { try { localStorage.setItem(this.key(id), JSON.stringify({ base, exercises })); } catch (e) {} },
         clear(id) { try { localStorage.removeItem(this.key(id)); } catch (e) {} },
     };
-    const planFingerprint = exercises => JSON.stringify((exercises || []).map(x => [x.name, x.sets_reps, x.target_kg ?? 0, x.timed ? 1 : 0]));
+    const planFingerprint = exercises => JSON.stringify((exercises || []).map(x => [x.name, x.sets_reps, x.target_kg ?? 0, x.timed ? 1 : 0, x.variation ?? '']));
     async function openPlan(scheduleId) {
         const s = await api(`/jadwal/${scheduleId}/rencana`);
         planCtx = { scheduleId, clientId: s.client_id, exercises: (s.exercises || []).map(x => ({ ...x })), base: planFingerprint(s.exercises || []) };
@@ -650,7 +684,8 @@
                 </div>
                 <div class="fw-bold">${esc(x.name)}${x.timed ? ' <span class="badge rounded-pill" style="background:var(--pink)">Durasi</span>' : ''}</div>
                 <div class="small text-secondary">Target ${esc(x.sets_reps)}${x.target_kg > 0 ? ' &middot; ' + esc(x.target_kg) + ' kg' : ''} &middot; ${esc(x.equipment)}</div>
-                ${x.last ? `<div class="small text-secondary"><i class="bi bi-clock-history"></i> Terakhir${x.last.via ? ` (${esc(x.last.via)})` : ''} ${esc(x.last.date_label)}${x.last.per_set ? ' (S = Set)' : ''}: ${esc(x.last.label)}</div>` : ''}
+                ${(x.variations && x.variations.length > 1) ? `<div class="d-flex flex-wrap align-items-center gap-1 mt-1"><span class="small text-secondary me-1">Variasi:</span>${x.variations.map(v => `<button type="button" class="btn btn-sm ${v.label === x.variation ? 'btn-pink' : 'btn-soft'}" data-plan-var="${i}" data-var-label="${esc(v.label)}">${esc(v.label)}</button>`).join('')}</div>` : ''}
+                ${x.last ? `<div class="small text-secondary"><i class="bi bi-clock-history"></i> Terakhir${x.last.via ? ` (${esc(x.last.via)})` : (x.last.variation ? ` (${esc(x.last.variation)})` : '')} ${esc(x.last.date_label)}${x.last.per_set ? ' (S = Set)' : ''}: ${esc(x.last.label)}</div>` : ''}
                 ${x.tip ? `<div class="tip">💡 ${esc(x.tip)}</div>` : ''}
             </div>`).join('') || '<div class="text-center text-secondary py-3">Belum ada gerakan untuk hari ini. Tambah dulu ya lewat tombol di bawah.</div>';
         document.getElementById('planStartBtn').disabled = planCtx.exercises.length === 0;
@@ -888,6 +923,7 @@
             return {
                 name: r.dataset.name,
                 equipment: r.dataset.equipment,
+                variation: r.dataset.variation || null,
                 ...(r.dataset.timed === '1' ? { timed: true } : {}),
                 sets: detail.length || null,
                 reps: detail.find(d => d.reps)?.reps ?? null,

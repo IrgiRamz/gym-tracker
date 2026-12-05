@@ -135,6 +135,7 @@ class Schedule extends Model
 
         return [
             'name' => $name, 'equipment' => $equipment, 'sets' => $sets, 'reps' => $reps, 'kg' => $kg,
+            'variation' => isset($p['variation']) && trim((string) $p['variation']) !== '' ? (string) $p['variation'] : null,
             'sets_label' => $setsLabel, 'summary' => $summary,
             // contoh: "Squat (Dumbbell): 3 set x 12 reps @ 10 kg"
             'line' => $name . ($equipment ? " ({$equipment})" : '') . ($summary !== '' ? ': ' . $summary : ''),
@@ -178,6 +179,7 @@ class Schedule extends Model
                     'key' => $key, 'vkey' => self::variantKey($p['name']), 'name' => $p['name'],
                     'date_label' => $s->scheduled_date->translatedFormat('d M Y'),
                     'label' => $label, 'kg' => $p['kg'], 'per_set' => $p['detail_label'] !== null,
+                    'variation' => $p['variation'] ?? null,
                 ];
             }
         }
@@ -208,15 +210,16 @@ class Schedule extends Model
         $key = ExerciseMedia::keyFor($name);
         foreach ($entries as $e) {
             if ($e['key'] === $key) {
-                return ['date_label' => $e['date_label'], 'label' => $e['label'], 'kg' => $e['kg'], 'via' => null, 'per_set' => $e['per_set']];
+                return ['date_label' => $e['date_label'], 'label' => $e['label'], 'kg' => $e['kg'], 'via' => null, 'per_set' => $e['per_set'], 'variation' => $e['variation'] ?? null];
             }
         }
         $vkey = self::variantKey($name);
-        // Varian satu kata terlalu umum (row, curl, crunch) kecuali squat.
-        if ($vkey !== '' && (str_contains($vkey, ' ') || $vkey === 'squat')) {
+        // Varian satu kata terlalu umum (row, curl, crunch) kecuali squat dan nama dasar keluarga variasi (Row, Fly, dst).
+        $isFamilyBase = \App\Services\AiWorkoutService::familyBaseFor($name) !== null;
+        if ($vkey !== '' && (str_contains($vkey, ' ') || $vkey === 'squat' || $isFamilyBase)) {
             foreach ($entries as $e) {
                 if ($e['vkey'] === $vkey) {
-                    return ['date_label' => $e['date_label'], 'label' => $e['label'], 'kg' => $e['kg'], 'via' => $e['name'], 'per_set' => $e['per_set']];
+                    return ['date_label' => $e['date_label'], 'label' => $e['label'], 'kg' => $e['kg'], 'via' => $e['name'], 'per_set' => $e['per_set'], 'variation' => $e['variation'] ?? null];
                 }
             }
         }

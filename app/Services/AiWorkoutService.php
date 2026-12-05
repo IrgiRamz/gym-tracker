@@ -246,13 +246,19 @@ class AiWorkoutService
                 if ($eq === null) {
                     continue; // gerakan tanpa alat / alatnya tidak ada di daftar: program wajib beralat semua
                 }
-                $ex[] = [
+                // Seragamkan ke nama dasar + variasi (mis. "Dumbbell Shoulder Press" -> "Shoulder Press" + Dumbbell),
+                // dan jangan sampai dua varian gerakan yang sama masuk satu sesi.
+                $norm = $this->normalizeExercise([
                     'name' => (string) $e['name'],
                     'equipment' => $eq,
                     'sets_reps' => (string) ($e['sets_reps'] ?? '3 x 12'),
                     'target_kg' => (float) ($e['target_kg'] ?? 0),
                     'tip' => (string) ($e['tip'] ?? ''),
-                ];
+                ], $equipments);
+                if (in_array($this->exerciseKey($norm['name']), array_map(fn ($x) => $this->exerciseKey($x['name']), $ex), true)) {
+                    continue;
+                }
+                $ex[] = $norm;
             }
             $ex = array_slice($ex, 0, $this->maxExercises($client, $freq)); // jaga-jaga jika AI membuat lebih dari maksimal
             if ($ex) {
@@ -368,7 +374,8 @@ class AiWorkoutService
             return $out;
         }, $lib);
 
-        return $lib;
+        // Gabungkan varian alat menjadi satu gerakan dasar + daftar variasi.
+        return $this->applyVariations($lib, $find);
     }
 
     /**
@@ -489,10 +496,10 @@ class AiWorkoutService
         $lib = $this->buildLibrary($equipments, $client->gender === 'Wanita');
         $area = $this->muscleAreaFor((string) ($exercises[$index]['name'] ?? ''), $dayLabel, $lib);
 
-        $used = array_map(fn ($x) => ExerciseMedia::keyFor((string) ($x['name'] ?? '')), $exercises);
+        $used = array_map(fn ($x) => $this->exerciseKey((string) ($x['name'] ?? '')), $exercises);
         $out = array_values(array_filter(
             $lib[$area] ?? [],
-            fn ($it) => ! in_array(ExerciseMedia::keyFor($it['name']), $used, true)
+            fn ($it) => ! in_array($this->exerciseKey($it['name']), $used, true)
         ));
         // Ganti ke gerakan berbasis waktu juga ditawarkan (pilihan manual pelatih).
         foreach ($this->timedForArea($area) as $entry) {
@@ -555,9 +562,9 @@ class AiWorkoutService
             if (! $valid) {
                 return null;
             }
-            $newKey = ExerciseMedia::keyFor($valid['name']);
+            $newKey = $this->exerciseKey($valid['name']);
             foreach ($avoid as $a) {
-                if (ExerciseMedia::keyFor($a) === $newKey) {
+                if ($this->exerciseKey($a) === $newKey) {
                     return null; // dobel dengan gerakan di sesi / yang sudah ditawarkan
                 }
             }
@@ -569,6 +576,230 @@ class AiWorkoutService
     }
 
     /**
+     * KELUARGA GERAKAN: satu gerakan dasar, banyak VARIASI ALAT (permintaan Irgi
+     * 2026-12-05). Nama gerakan di program/sesi cukup nama dasarnya saja (mis.
+     * "Shoulder Press"); embel-embel alat (Dumbbell / Smith Machine / Mesin /
+     * Cable / Barbell / Hack) menjadi VARIASI yang dipilih pelatih saat sesi.
+     * Peta: nama dasar => [kunci nama lama (keyFor) => label variasi]. Kunci nama
+     * dasarnya sendiri menunjuk label variasi bawaannya.
+     */
+    private static function variationFamilies(): array
+    {
+        return [
+            'Shoulder Press' => [
+                'shoulder press' => 'Dumbbell', 'dumbbell shoulder press' => 'Dumbbell',
+                'smith machine shoulder press' => 'Smith Machine', 'shoulder press machine' => 'Mesin',
+                'cable shoulder press' => 'Cable',
+            ],
+            'Chest Press' => [
+                'chest press' => 'Mesin', 'chest press machine' => 'Mesin',
+                'dumbbell bench press' => 'Dumbbell', 'bench press' => 'Barbell', 'barbell bench press' => 'Barbell',
+                'smith machine bench press' => 'Smith Machine', 'smith machine chest press' => 'Smith Machine',
+                'cable chest press' => 'Cable', 'cable press' => 'Cable',
+            ],
+            'Incline Press' => [
+                'incline press' => 'Dumbbell', 'incline dumbbell press' => 'Dumbbell',
+                'incline barbell press' => 'Barbell', 'smith machine incline press' => 'Smith Machine',
+            ],
+            'Squat' => [
+                'squat' => 'Dumbbell', 'goblet squat' => 'Dumbbell', 'dumbbell squat' => 'Dumbbell',
+                'barbell squat' => 'Barbell', 'smith machine squat' => 'Smith Machine', 'hack squat' => 'Hack',
+            ],
+            'Row' => [
+                'row' => 'Mesin', 'seated row' => 'Mesin', 'dumbbell row' => 'Dumbbell',
+                'barbell row' => 'Barbell', 'seated cable row' => 'Cable', 'cable row' => 'Cable',
+            ],
+            'Bicep Curl' => [
+                'bicep curl' => 'Dumbbell', 'dumbbell curl' => 'Dumbbell',
+                'barbell curl' => 'Barbell', 'ez bar curl' => 'Barbell', 'cable curl' => 'Cable',
+            ],
+            'Triceps Extension' => [
+                'triceps extension' => 'Dumbbell', 'dumbbell triceps extension' => 'Dumbbell',
+                'triceps pushdown' => 'Cable', 'cable triceps extension' => 'Cable',
+            ],
+            'Lateral Raise' => [
+                'lateral raise' => 'Dumbbell', 'dumbbell lateral raise' => 'Dumbbell', 'cable lateral raise' => 'Cable',
+            ],
+            'Front Raise' => [
+                'front raise' => 'Dumbbell', 'dumbbell front raise' => 'Dumbbell', 'cable front raise' => 'Cable',
+            ],
+            'Fly' => [
+                'fly' => 'Cable', 'cable fly' => 'Cable', 'pec deck' => 'Mesin', 'pec deck fly' => 'Mesin',
+                'dumbbell fly' => 'Dumbbell',
+            ],
+            'Crunch' => ['crunch' => 'Cable', 'cable crunch' => 'Cable'],
+            'Kickback' => [
+                'kickback' => 'Cable', 'cable kickback' => 'Cable', 'dumbbell kickback' => 'Dumbbell',
+            ],
+            'Deadlift' => [
+                'deadlift' => 'Barbell', 'barbell deadlift' => 'Barbell', 'dumbbell deadlift' => 'Dumbbell',
+            ],
+            'Romanian Deadlift' => [
+                'romanian deadlift' => 'Dumbbell', 'barbell romanian deadlift' => 'Barbell',
+                'dumbbell romanian deadlift' => 'Dumbbell',
+            ],
+            'Lunges' => [
+                'lunges' => 'Dumbbell', 'walking lunges' => 'Dumbbell', 'dumbbell lunges' => 'Dumbbell',
+                'barbell lunges' => 'Barbell',
+            ],
+        ];
+    }
+
+    /** Variasi PELENGKAP yang ditambahkan walau belum ada entri pustakanya (mis. variasi cable), selama alatnya tersedia. */
+    private static function syntheticVariations(): array
+    {
+        return [
+            'Shoulder Press' => ['Smith Machine' => ['smith'], 'Cable' => ['cable']],
+            'Chest Press' => ['Barbell' => ['barbell'], 'Cable' => ['cable']],
+            'Squat' => ['Barbell' => ['barbell']],
+            'Row' => ['Barbell' => ['barbell'], 'Cable' => ['cable']],
+            'Bicep Curl' => ['Cable' => ['cable']],
+            'Lateral Raise' => ['Cable' => ['cable']],
+            'Front Raise' => ['Cable' => ['cable']],
+            'Fly' => ['Dumbbell' => ['dumbbell']],
+            'Kickback' => ['Dumbbell' => ['dumbbell']],
+        ];
+    }
+
+    /** Nama dasar sebuah gerakan bila ia anggota keluarga variasi (dari nama lama maupun nama dasarnya); null bila bukan. */
+    public static function familyBaseFor(string $name): ?string
+    {
+        $key = ExerciseMedia::keyFor($name);
+        foreach (self::variationFamilies() as $base => $vars) {
+            if (isset($vars[$key])) {
+                return $base;
+            }
+        }
+        return null;
+    }
+
+    /** Kunci kanonis gerakan untuk cek duplikat: nama dasar keluarganya bila ada, else nama ternormalisasi biasa. */
+    public function exerciseKey(string $name): string
+    {
+        return ExerciseMedia::keyFor(self::familyBaseFor($name) ?? $name);
+    }
+
+    /**
+     * Gabungkan entri-entri pustaka yang satu keluarga menjadi SATU entri nama dasar
+     * berisi daftar variasi alat yang tersedia (dipakai buildLibrary per area).
+     * Entri pertama keluarga menjadi bawaan (equipment/sets/target/tip), sisanya
+     * menjadi pilihan variasi; variasi pelengkap ditambahkan bila alatnya ada.
+     */
+    private function applyVariations(array $lib, callable $find): array
+    {
+        $lookup = [];
+        foreach (self::variationFamilies() as $base => $vars) {
+            foreach ($vars as $key => $label) {
+                $lookup[$key] = [$base, $label];
+            }
+        }
+        $synth = self::syntheticVariations();
+        foreach ($lib as $area => $list) {
+            $out = [];
+            $baseIdx = [];
+            foreach ($list as $e) {
+                $key = ExerciseMedia::keyFor($e['name']);
+                if (! isset($lookup[$key])) {
+                    $out[] = $e;
+                    continue;
+                }
+                [$base, $label] = $lookup[$key];
+                if (! isset($baseIdx[$base])) {
+                    $baseIdx[$base] = count($out);
+                    $out[] = [
+                        'name' => $base, 'equipment' => $e['equipment'], 'sets_reps' => $e['sets_reps'],
+                        'target_kg' => $e['target_kg'], 'tip' => $e['tip'],
+                        'variation' => $label, 'variations' => [],
+                    ];
+                }
+                $bi = $baseIdx[$base];
+                if (! collect($out[$bi]['variations'])->contains('label', $label)) {
+                    $out[$bi]['variations'][] = ['label' => $label, 'equipment' => $e['equipment'], 'target_kg' => $e['target_kg']];
+                }
+            }
+            foreach ($baseIdx as $base => $bi) {
+                foreach ($synth[$base] ?? [] as $label => $kws) {
+                    if (collect($out[$bi]['variations'])->contains('label', $label)) {
+                        continue;
+                    }
+                    $eq = $find($kws);
+                    if ($eq) {
+                        $out[$bi]['variations'][] = ['label' => $label, 'equipment' => $eq, 'target_kg' => $out[$bi]['target_kg']];
+                    }
+                }
+            }
+            $lib[$area] = $out;
+        }
+        return $lib;
+    }
+
+    /**
+     * Seragamkan satu gerakan dari luar (program lama, hasil AI) ke nama dasar +
+     * variasi terpilih + daftar variasi yang tersedia. Gerakan non-keluarga tidak
+     * diubah. Variasi terpilih: dari field variation bila sah, dari nama lamanya,
+     * atau ditebak dari alat yang sedang dipakai.
+     */
+    public function normalizeExercise(array $e, array $equipments): array
+    {
+        $name = (string) ($e['name'] ?? '');
+        if ($name === '') {
+            return $e;
+        }
+        $lookup = [];
+        foreach (self::variationFamilies() as $base => $vars) {
+            foreach ($vars as $key => $label) {
+                $lookup[$key] = [$base, $label];
+            }
+        }
+        $key = ExerciseMedia::keyFor($name);
+        if (! isset($lookup[$key])) {
+            return $e;
+        }
+        [$base, $labelFromName] = $lookup[$key];
+
+        $variations = [];
+        foreach ($this->buildLibrary($equipments, false) as $list) {
+            foreach ($list as $it) {
+                if (($it['name'] ?? '') === $base && count($it['variations'] ?? []) > count($variations)) {
+                    $variations = $it['variations'];
+                }
+            }
+        }
+        $labels = array_column($variations, 'label');
+
+        $label = (string) ($e['variation'] ?? '');
+        if (! in_array($label, $labels, true)) {
+            if (in_array($labelFromName, $labels, true)) {
+                $label = $labelFromName;
+            } else {
+                $eqStr = strtolower((string) ($e['equipment'] ?? ''));
+                $label = $labels[0] ?? $labelFromName;
+                foreach (['cable' => 'Cable', 'smith' => 'Smith Machine', 'dumbbell' => 'Dumbbell', 'hack' => 'Hack', 'ez bar' => 'Barbell', 'barbell' => 'Barbell'] as $kw => $lab) {
+                    if (str_contains($eqStr, $kw) && in_array($lab, $labels, true)) {
+                        $label = $lab;
+                        break;
+                    }
+                }
+                if ($label === ($labels[0] ?? null) && in_array('Mesin', $labels, true)
+                    && (str_contains($eqStr, 'press') || str_contains($eqStr, 'pec deck') || str_contains($eqStr, 'seated row'))) {
+                    $label = 'Mesin';
+                }
+            }
+        }
+
+        $e['name'] = $base;
+        $e['variation'] = $label;
+        $e['variations'] = $variations;
+        foreach ($variations as $v) {
+            if ($v['label'] === $label) {
+                $e['equipment'] = $v['equipment'];
+                break;
+            }
+        }
+        return $e;
+    }
+
+    /**
      * Otot spesifik yang dilatih tiap gerakan pustaka (kunci = ExerciseMedia::keyFor).
      * Ditampilkan sebagai info "Melatih: ..." di modal pilih gerakan saat sesi,
      * agar pelatih & klien tahu gerakan ini melatih otot apa.
@@ -576,6 +807,13 @@ class AiWorkoutService
     private function muscleDetails(): array
     {
         return [
+            'shoulder press' => 'Bahu (deltoid), trisep',
+            'chest press' => 'Dada, bahu depan, dan trisep',
+            'incline press' => 'Dada atas, bahu depan, dan trisep',
+            'row' => 'Punggung tengah dan lebar (lat), bisep',
+            'fly' => 'Dada (pektoral)',
+            'crunch' => 'Perut (otot perut bagian depan)',
+            'kickback' => 'Bokong (gluteus maximus)',
             'bicep curl' => 'Bisep (lengan atas bagian depan)',
             'cable crunch' => 'Perut (otot perut bagian depan)',
             'cable fly' => 'Dada (pektoral)',
@@ -655,10 +893,10 @@ class AiWorkoutService
         if (! isset($lib[$area])) {
             return [];
         }
-        $excl = array_map(fn ($n) => ExerciseMedia::keyFor((string) $n), $excludeNames);
+        $excl = array_map(fn ($n) => $this->exerciseKey((string) $n), $excludeNames);
         $out = array_values(array_filter(
             $lib[$area],
-            fn ($it) => ! in_array(ExerciseMedia::keyFor($it['name']), $excl, true)
+            fn ($it) => ! in_array($this->exerciseKey($it['name']), $excl, true)
         ));
         // Pilihan manual berbasis waktu untuk area ini (pengecualian beralat, mis. Plank & Wall Sit).
         foreach ($this->timedForArea($area) as $entry) {
@@ -727,9 +965,9 @@ class AiWorkoutService
             if (! $valid) {
                 return null;
             }
-            $newKey = ExerciseMedia::keyFor($valid['name']);
+            $newKey = $this->exerciseKey($valid['name']);
             foreach ($avoid as $a) {
-                if (ExerciseMedia::keyFor($a) === $newKey) {
+                if ($this->exerciseKey($a) === $newKey) {
                     return null;
                 }
             }
@@ -760,12 +998,20 @@ class AiWorkoutService
         if ($eq === null) {
             return null;
         }
-        return [
+        $norm = $this->normalizeExercise([
             'name' => (string) $e['name'],
             'equipment' => $eq,
             'sets_reps' => (string) ($e['sets_reps'] ?? '3 x 12'),
             'target_kg' => (float) ($e['target_kg'] ?? 0),
             'tip' => (string) ($e['tip'] ?? ''),
-        ];
+            'variation' => (string) ($e['variation'] ?? ''),
+        ], $equipments);
+        return [
+            'name' => $norm['name'],
+            'equipment' => $norm['equipment'],
+            'sets_reps' => $norm['sets_reps'],
+            'target_kg' => $norm['target_kg'],
+            'tip' => $norm['tip'],
+        ] + (isset($norm['variation']) ? ['variation' => $norm['variation'], 'variations' => $norm['variations'] ?? []] : []);
     }
 }

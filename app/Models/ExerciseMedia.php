@@ -52,9 +52,21 @@ class ExerciseMedia extends Model
      */
     public static function mediaMap(): array
     {
-        return static::whereNotNull('media_path')->get()
+        $map = static::whereNotNull('media_path')->get()
             ->mapWithKeys(fn ($m) => [$m->name_key => ['url' => $m->mediaUrl(), 'kind' => $m->kind(), 'credit' => $m->credit]])
             ->all();
+        // Alias nama dasar keluarga variasi: media yang tersimpan atas nama lama
+        // (mis. "Dumbbell Shoulder Press") ikut berlaku untuk nama dasarnya ("Shoulder Press").
+        foreach ($map as $key => $media) {
+            $base = \App\Services\AiWorkoutService::familyBaseFor($key);
+            if ($base) {
+                $baseKey = static::keyFor($base);
+                if (! isset($map[$baseKey])) {
+                    $map[$baseKey] = $media;
+                }
+            }
+        }
+        return $map;
     }
 
     /**
