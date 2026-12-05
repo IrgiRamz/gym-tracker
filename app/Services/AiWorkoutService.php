@@ -628,6 +628,7 @@ class AiWorkoutService
                 'dumbbell fly' => 'Dumbbell',
             ],
             'Crunch' => ['crunch' => 'Cable', 'cable crunch' => 'Cable'],
+            'Woodchopper' => ['woodchopper' => 'Cable', 'cable woodchopper' => 'Cable'],
             'Kickback' => [
                 'kickback' => 'Cable', 'cable kickback' => 'Cable', 'dumbbell kickback' => 'Dumbbell',
             ],
@@ -814,6 +815,7 @@ class AiWorkoutService
             'fly' => 'Dada (pektoral)',
             'crunch' => 'Perut (otot perut bagian depan)',
             'kickback' => 'Bokong (gluteus maximus)',
+            'woodchopper' => 'Perut samping (oblik)',
             'bicep curl' => 'Bisep (lengan atas bagian depan)',
             'cable crunch' => 'Perut (otot perut bagian depan)',
             'cable fly' => 'Dada (pektoral)',
