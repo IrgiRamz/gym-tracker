@@ -51,7 +51,8 @@ class AiWorkoutService
 
     /**
      * Pengecualian aturan wajib beralat: gerakan berbasis WAKTU (durasi detik, tanpa
-     * beban) yang diminta Irgi satu per satu: Plank (2026-11-27) dan Wall Sit (2026-11-28).
+     * beban) yang diminta Irgi satu per satu: Plank (2026-11-27), Wall Sit (2026-11-28),
+     * dan Dead Hang (2026-12-06).
      * Hanya ditawarkan sebagai pilihan MANUAL pelatih (Tambah Gerakan / Ganti Gerakan);
      * program otomatis (AI maupun template) tetap beralat semua.
      */
@@ -67,6 +68,11 @@ class AiWorkoutService
                 'name' => 'Wall Sit', 'equipment' => 'Tanpa Alat', 'sets_reps' => '3 x 45 detik',
                 'target_kg' => 0, 'timed' => true,
                 'tip' => 'Punggung menempel penuh ke dinding, lutut menekuk 90 derajat seperti duduk di kursi, tahan posisinya.',
+            ],
+            'dead hang' => [
+                'name' => 'Dead Hang', 'equipment' => 'Tanpa Alat', 'sets_reps' => '3 x 30 detik',
+                'target_kg' => 0, 'timed' => true,
+                'tip' => 'Gantung di pull-up bar dengan lengan lurus, bahu tetap aktif (jangan menggantung lemas), badan diam tidak mengayun.',
             ],
         ];
     }
@@ -92,6 +98,8 @@ class AiWorkoutService
         $keys = match ($area) {
             'Perut & Pinggang' => ['plank', 'wall sit'],
             'Kaki & Paha' => ['wall sit'],
+            'Punggung (Back)' => ['dead hang'],
+            'Lengan & Bahu' => ['dead hang'],
             default => [],
         };
         $entries = $this->timedEntries();
@@ -456,7 +464,7 @@ class AiWorkoutService
             'Bokong (Glutes)' => ['hip thrust', 'glute', 'kickback', 'abduction', 'romanian deadlift', 'donkey kick'],
             'Kaki & Paha' => ['leg curl', 'leg extension', 'leg press', 'squat', 'lunge', 'calf', 'step up', 'hack', 'wall sit'],
             'Dada (Chest)' => ['chest press', 'bench press', 'pec', 'fly', 'dip'],
-            'Punggung (Back)' => ['pulldown', 'pull up', 'pullup', 'row', 'deadlift', 'pullover', 'back extension'],
+            'Punggung (Back)' => ['pulldown', 'pull up', 'pullup', 'row', 'deadlift', 'pullover', 'back extension', 'dead hang'],
             'Perut & Pinggang' => ['crunch', 'twist', 'woodchopper', 'leg raise', 'sit up', 'plank'],
             'Lengan & Bahu' => ['shoulder press', 'lateral raise', 'bicep', 'tricep', 'curl', 'front raise', 'rear delt'],
         ];
@@ -818,6 +826,7 @@ class AiWorkoutService
             'crunch' => 'Perut (otot perut bagian depan)',
             'kickback' => 'Bokong (gluteus maximus)',
             'woodchopper' => 'Perut samping (oblik)',
+            'dead hang' => 'Genggaman & lengan bawah (forearm), bahu, dan punggung (lat)',
             'bicep curl' => 'Bisep (lengan atas bagian depan)',
             'cable crunch' => 'Perut (otot perut bagian depan)',
             'cable fly' => 'Dada (pektoral)',
