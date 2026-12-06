@@ -321,6 +321,9 @@ class AiWorkoutService
                 $ex('Smith Machine Squat', 'smith', '3 x 10', 15, 'Kaki sedikit di depan, dada tegak.'),
                 $ex('Leg Press', 'leg press', '3 x 12', 30, 'Kaki agak tinggi di pijakan untuk menekan bokong.'),
                 $ex('Leg Curl', 'leg curl', '3 x 12', 15, 'Tarik tumit ke arah bokong, gerakan terkontrol.'),
+                $ex('Bulgarian Split Squat', 'dumbbell', '3 x 10 /kaki', 5, 'Kaki belakang bertumpu di bench, turun lurus ke bawah, dorong naik lewat tumit kaki depan.'),
+                $ex('Dumbbell Step Up', 'dumbbell', '3 x 10 /kaki', 5, 'Naik ke box atau bench dengan satu kaki sambil memegang dumbbell, dorong lewat tumit, turun perlahan.'),
+                $ex('Cable Step Up', 'cable', '3 x 10 /kaki', 10, 'Naik ke box atau bench dengan satu kaki, tangan memegang handle cable sebagai beban, dorong lewat tumit.'),
             ],
             'Kaki & Paha' => [
                 $ex('Goblet Squat', 'dumbbell', '3 x 12', 6, 'Punggung tegak, lutut searah jari kaki.'),
@@ -331,6 +334,9 @@ class AiWorkoutService
                 $ex('Hack Squat', 'hack squat', '3 x 10', 20, 'Punggung menempel sandaran, turun sampai nyaman.'),
                 $ex('Smith Machine Squat', 'smith', '3 x 10', 15, 'Kaki sedikit di depan, dada tegak.'),
                 $ex('Calf Raise', ['leg press', 'smith'], '3 x 15', 20, 'Naik perlahan dengan ujung kaki, turun terkontrol.'),
+                $ex('Bulgarian Split Squat', 'dumbbell', '3 x 10 /kaki', 5, 'Kaki belakang bertumpu di bench, turun lurus ke bawah, dorong naik lewat tumit kaki depan.'),
+                $ex('Dumbbell Step Up', 'dumbbell', '3 x 10 /kaki', 5, 'Naik ke box atau bench dengan satu kaki sambil memegang dumbbell, dorong lewat tumit, turun perlahan.'),
+                $ex('Cable Step Up', 'cable', '3 x 10 /kaki', 10, 'Naik ke box atau bench dengan satu kaki, tangan memegang handle cable sebagai beban, dorong lewat tumit.'),
             ],
             'Dada (Chest)' => [
                 $ex('Chest Press Machine', ['chest press', 'bench press'], '3 x 12', 15, 'Hembuskan napas saat mendorong, bahu turun.'),
@@ -639,6 +645,10 @@ class AiWorkoutService
             ],
             'Crunch' => ['crunch' => 'Cable', 'cable crunch' => 'Cable'],
             'Woodchopper' => ['woodchopper' => 'Cable', 'cable woodchopper' => 'Cable'],
+            'Step Up' => [
+                'step up' => 'Dumbbell', 'dumbbell step up' => 'Dumbbell',
+                'cable step up' => 'Cable', 'plate step up' => 'Plate', 'weight plate step up' => 'Plate',
+            ],
             'Kickback' => [
                 'kickback' => 'Cable', 'cable kickback' => 'Cable', 'dumbbell kickback' => 'Dumbbell',
             ],
@@ -669,6 +679,7 @@ class AiWorkoutService
             'Front Raise' => ['Cable' => ['cable']],
             'Fly' => ['Dumbbell' => ['dumbbell']],
             'Kickback' => ['Dumbbell' => ['dumbbell']],
+            'Step Up' => ['Plate' => ['plate']],
         ];
     }
 
@@ -827,6 +838,8 @@ class AiWorkoutService
             'kickback' => 'Bokong (gluteus maximus)',
             'woodchopper' => 'Perut samping (oblik)',
             'dead hang' => 'Genggaman & lengan bawah (forearm), bahu, dan punggung (lat)',
+            'bulgarian split squat' => 'Paha depan (quadriceps), bokong (gluteus), dan paha belakang',
+            'step up' => 'Paha depan (quadriceps), bokong (gluteus), dan betis',
             'bicep curl' => 'Bisep (lengan atas bagian depan)',
             'cable crunch' => 'Perut (otot perut bagian depan)',
             'cable fly' => 'Dada (pektoral)',
