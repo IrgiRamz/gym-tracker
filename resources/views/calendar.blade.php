@@ -103,8 +103,14 @@
             <div class="modal-header"><h5 class="modal-title fw-bold" id="planEditTitle">Edit Target</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
             <div class="modal-body">
                 <input type="hidden" id="planEditIndex">
-                <div class="mb-3"><label class="form-label fw-bold small" for="planEditSetsReps">Target set x repetisi / durasi</label>
-                    <input type="text" class="form-control" id="planEditSetsReps" maxlength="30" placeholder="mis. 3 x 12 atau 3 x 45 detik"></div>
+                <div class="mb-3" id="planEditSrWrap"><label class="form-label fw-bold small" for="planEditSetsReps">Target set x repetisi</label>
+                    <input type="text" class="form-control" id="planEditSetsReps" maxlength="30" placeholder="mis. 3 x 12"></div>
+                <div id="planEditTimedWrap" class="d-none"><div class="row g-2">
+                    <div class="col-6 mb-3"><label class="form-label fw-bold small" for="planEditSets">Jumlah set</label>
+                        <input type="number" class="form-control" id="planEditSets" min="1" max="10" inputmode="numeric"></div>
+                    <div class="col-6 mb-3"><label class="form-label fw-bold small" for="planEditSecs">Durasi per set (detik)</label>
+                        <input type="number" class="form-control" id="planEditSecs" min="1" step="5" inputmode="numeric"></div>
+                </div></div>
                 <div id="planEditKgWrap"><label class="form-label fw-bold small" for="planEditKg">Target beban (kg)</label>
                     <input type="number" class="form-control" id="planEditKg" step="0.5" min="0" inputmode="decimal"></div>
             </div>
@@ -713,14 +719,28 @@
         document.getElementById('planEditSetsReps').value = x.sets_reps || '';
         document.getElementById('planEditKg').value = x.target_kg || 0;
         document.getElementById('planEditKgWrap').style.display = x.timed ? 'none' : '';
+        document.getElementById('planEditSrWrap').style.display = x.timed ? 'none' : '';
+        document.getElementById('planEditTimedWrap').classList.toggle('d-none', !x.timed);
+        if (x.timed) {
+            const m = String(x.sets_reps || '').match(/(\d+)\s*x\s*(\d+)/i);
+            document.getElementById('planEditSets').value = m ? m[1] : 3;
+            document.getElementById('planEditSecs').value = m ? m[2] : 45;
+        }
         bootstrap.Modal.getOrCreateInstance(document.getElementById('planEditModal')).show();
     }
     document.getElementById('planEditSave').addEventListener('click', () => {
         if (!planCtx) return;
         const i = +document.getElementById('planEditIndex').value;
-        const sr = document.getElementById('planEditSetsReps').value.trim();
-        if (sr) planCtx.exercises[i].sets_reps = sr;
-        if (!planCtx.exercises[i].timed) planCtx.exercises[i].target_kg = parseFloat(document.getElementById('planEditKg').value) || 0;
+        if (planCtx.exercises[i].timed) {
+            // Gerakan berbasis waktu: durasi diatur eksplisit per set dalam detik.
+            const sets = Math.min(Math.max(parseInt(document.getElementById('planEditSets').value) || 3, 1), 10);
+            const secs = Math.max(parseInt(document.getElementById('planEditSecs').value) || 45, 1);
+            planCtx.exercises[i].sets_reps = `${sets} x ${secs} detik`;
+        } else {
+            const sr = document.getElementById('planEditSetsReps').value.trim();
+            if (sr) planCtx.exercises[i].sets_reps = sr;
+            planCtx.exercises[i].target_kg = parseFloat(document.getElementById('planEditKg').value) || 0;
+        }
         bootstrap.Modal.getOrCreateInstance(document.getElementById('planEditModal')).hide();
         renderPlan();
     });
@@ -817,7 +837,7 @@
     let addCtx = null;
     function openAddExercise({ clientId, excludeNames, onPick }) {
         addCtx = { clientId, excludeNames, onPick, area: null, shown: [], aiByName: {}, libraryByName: {} };
-        document.getElementById('addAreaChips').innerHTML = ADD_AREAS.map(a => `<button type="button" class="btn btn-soft btn-sm me-1 mb-1" data-add-area="${esc(a)}">${esc(a)}</button>`).join('');
+        document.getElementById('addAreaChips').innerHTML = ADD_AREAS.map(a => `<button type="button" class="btn btn-soft btn-sm me-1 mb-1" data-add-area="${esc(a)}">${esc(a === 'Perut & Pinggang' ? 'Perut & Pinggang (Abs)' : a)}</button>`).join('');
         document.getElementById('addExerciseBody').innerHTML = '<div class="text-center text-secondary py-3">Pilih dulu bagian tubuhnya di atas ya.</div>';
         bootstrap.Modal.getOrCreateInstance(document.getElementById('addExerciseModal')).show();
     }

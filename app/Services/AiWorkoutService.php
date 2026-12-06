@@ -501,13 +501,15 @@ class AiWorkoutService
             $lib[$area] ?? [],
             fn ($it) => ! in_array($this->exerciseKey($it['name']), $used, true)
         ));
-        // Ganti ke gerakan berbasis waktu juga ditawarkan (pilihan manual pelatih).
+        // Ganti ke gerakan berbasis waktu juga ditawarkan (pilihan manual pelatih),
+        // ditampilkan PALING ATAS agar langsung terlihat (mis. Plank di area abs).
+        $timed = [];
         foreach ($this->timedForArea($area) as $entry) {
             if (! in_array(ExerciseMedia::keyFor($entry['name']), $used, true)) {
-                $out[] = $entry;
+                $timed[] = $entry;
             }
         }
-        return $out;
+        return array_merge($timed, $out);
     }
 
     /**
@@ -900,13 +902,15 @@ class AiWorkoutService
             $lib[$area],
             fn ($it) => ! in_array($this->exerciseKey($it['name']), $excl, true)
         ));
-        // Pilihan manual berbasis waktu untuk area ini (pengecualian beralat, mis. Plank & Wall Sit).
+        // Pilihan manual berbasis waktu untuk area ini (pengecualian beralat, mis. Plank & Wall Sit),
+        // ditampilkan PALING ATAS agar langsung terlihat (mis. Plank di area abs).
+        $timed = [];
         foreach ($this->timedForArea($area) as $entry) {
             if (! in_array(ExerciseMedia::keyFor($entry['name']), $excl, true)) {
-                $out[] = $entry;
+                $timed[] = $entry;
             }
         }
-        return $out;
+        return array_merge($timed, $out);
     }
 
     /**

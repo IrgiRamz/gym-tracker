@@ -788,7 +788,7 @@
     let addCtx = null;
     function openAddExercise({ clientId, excludeNames, onPick }) {
         addCtx = { clientId, excludeNames, onPick, area: null, shown: [], aiByName: {}, libraryByName: {} };
-        document.getElementById('addAreaChips').innerHTML = ADD_AREAS.map(a => `<button type="button" class="btn btn-soft btn-sm me-1 mb-1" data-add-area="${escP(a)}">${escP(a)}</button>`).join('');
+        document.getElementById('addAreaChips').innerHTML = ADD_AREAS.map(a => `<button type="button" class="btn btn-soft btn-sm me-1 mb-1" data-add-area="${escP(a)}">${escP(a === 'Perut & Pinggang' ? 'Perut & Pinggang (Abs)' : a)}</button>`).join('');
         document.getElementById('addExerciseBody').innerHTML = '<div class="text-center text-secondary py-3">Pilih dulu bagian tubuhnya di atas ya.</div>';
         bootstrap.Modal.getOrCreateInstance(document.getElementById('addExerciseModal')).show();
     }
