@@ -674,12 +674,12 @@ class CardImageService
         $rowH = 74;
         foreach ($areas as $i => $a) {
             $ry = $y + $i * $rowH;
-            $right = $this->fmt($a['first']) . ' \u{2192} ' . $this->fmt($a['last']) . ' kg (+' . $this->fmt($a['delta']) . ')';
+            $right = $this->fmt($a['first']) . ' → ' . $this->fmt($a['last']) . ' kg (+' . $this->fmt($a['delta']) . ')';
             $rightW = $this->textWidth(26, 'bold', $right);
-            $lw = $this->text($im, 28, $x, $ry + 32, $ink, 'bold', $a['area']);
-            $cap = ' \u{00B7} ' . $a['exercise'];
-            $this->text($im, 24, $x + $lw, $ry + 32, $muted, 'regular',
-                $this->fit($cap, 'regular', 24, max(0, (int) ($w - $lw - $rightW - 24))));
+            $lw = $this->text($im, 27, $x, $ry + 32, $ink, 'bold', $a['area']);
+            $cap = ' · ' . $a['exercise'];
+            $this->text($im, 23, $x + $lw, $ry + 32, $muted, 'regular',
+                $this->fit($cap, 'regular', 23, max(0, (int) ($w - $lw - $rightW - 24))));
             $this->text($im, 26, $x + $w, $ry + 32, $accent, 'bold', $right, 'right');
             $this->rrect($im, $x, $ry + 46, $x + $w, $ry + 64, 9, $track);
             $fillW = max(36, (int) round($w * $a['pct'] / $maxPct));
