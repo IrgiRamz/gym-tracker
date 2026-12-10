@@ -1080,7 +1080,11 @@ class AiWorkoutService
     public function muscleMap(): array
     {
         $map = $this->muscleDetails();
-        foreach (ExerciseMedia::knownNames() as $name) {
+        // Nama dari SEMUA program (bukan hanya aktif): sesi terjadwal bisa memakai
+        // program yang tidak lagi aktif, dan gerakannya tetap harus terisi detailnya.
+        $programNames = \App\Models\WorkoutProgram::query()->pluck('exercises_json')
+            ->flatMap(fn ($list) => collect($list ?? [])->pluck('name'))->filter()->all();
+        foreach (array_merge(ExerciseMedia::knownNames(), $programNames) as $name) {
             $key = ExerciseMedia::keyFor($name);
             if (! isset($map[$key])) {
                 $detail = $this->muscleFor($name);
