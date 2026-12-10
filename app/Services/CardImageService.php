@@ -129,7 +129,7 @@ class CardImageService
             foreach ($shownAreas as $si => $a) {
                 $col = $colors[$si % count($colors)];
                 imagefilledellipse($im, $x + 10, $ly - 8, 18, 18, $col);
-                $nameTxt = $this->fit($a['area'] . ' · ' . $a['exercise'], 'semibold', 24, 440);
+                $nameTxt = $this->fit($a['area'] . ' · ' . $a['exercise'], 'semibold', 24, 520);
                 $nx = $x + 36;
                 $this->text($im, 24, $nx, $ly, $ink, 'semibold', $nameTxt);
                 $nx += $this->textWidth(24, 'semibold', $nameTxt) + 16;
@@ -403,7 +403,7 @@ class CardImageService
                 foreach ($shownAreas as $si => $a) {
                     $col = $colors[$si % count($colors)];
                     imagefilledellipse($im, $x + 10, $ly - 8, 18, 18, $col);
-                    $nameTxt = $this->fit($a['area'] . ' · ' . $a['exercise'], 'semibold', 24, 440);
+                    $nameTxt = $this->fit($a['area'] . ' · ' . $a['exercise'], 'semibold', 24, 520);
                     $nx = $x + 36;
                     $this->text($im, 24, $nx, $ly, $ink, 'semibold', $nameTxt);
                     $nx += $this->textWidth(24, 'semibold', $nameTxt) + 16;
