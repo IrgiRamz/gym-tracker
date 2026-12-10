@@ -686,19 +686,46 @@ class AiWorkoutService
             'Fly' => ['Dumbbell' => ['dumbbell']],
             'Kickback' => ['Dumbbell' => ['dumbbell']],
             'Step Up' => ['Plate' => ['plate']],
+            'Lunges' => ['Kettlebell' => ['kettlebell'], 'Barbell' => ['barbell']],
         ];
+    }
+
+    /**
+     * Selesaikan kunci nama gerakan ke [nama dasar keluarga, label variasi]; null bila bukan
+     * anggota keluarga mana pun. Selain nama lama yang terdaftar persis, bentuk hasil AI
+     * "Lunges dengan Kettlebell" / "Lunges with Kettlebell" juga dikenali: nama dasarnya
+     * dicocokkan ke keluarga, alat di belakangnya menjadi label variasi.
+     */
+    private static function resolveFamilyKey(string $key): ?array
+    {
+        foreach (self::variationFamilies() as $base => $vars) {
+            if (isset($vars[$key])) {
+                return [$base, $vars[$key]];
+            }
+        }
+        if (preg_match('/^(.+?) (?:dengan|with) (.+)$/', $key, $m)) {
+            $labels = [
+                'kettlebell' => 'Kettlebell', 'dumbbell' => 'Dumbbell', 'barbell' => 'Barbell',
+                'cable' => 'Cable', 'smith machine' => 'Smith Machine', 'plate' => 'Plate',
+                'mesin' => 'Mesin', 'machine' => 'Mesin', 'hack' => 'Hack',
+            ];
+            $label = $labels[trim($m[2])] ?? null;
+            if ($label !== null) {
+                foreach (self::variationFamilies() as $base => $vars) {
+                    if (isset($vars[trim($m[1])])) {
+                        return [$base, $label];
+                    }
+                }
+            }
+        }
+        return null;
     }
 
     /** Nama dasar sebuah gerakan bila ia anggota keluarga variasi (dari nama lama maupun nama dasarnya); null bila bukan. */
     public static function familyBaseFor(string $name): ?string
     {
-        $key = ExerciseMedia::keyFor($name);
-        foreach (self::variationFamilies() as $base => $vars) {
-            if (isset($vars[$key])) {
-                return $base;
-            }
-        }
-        return null;
+        $resolved = self::resolveFamilyKey(ExerciseMedia::keyFor($name));
+        return $resolved[0] ?? null;
     }
 
     /** Kunci kanonis gerakan untuk cek duplikat: nama dasar keluarganya bila ada, else nama ternormalisasi biasa. */
@@ -773,17 +800,11 @@ class AiWorkoutService
         if ($name === '') {
             return $e;
         }
-        $lookup = [];
-        foreach (self::variationFamilies() as $base => $vars) {
-            foreach ($vars as $key => $label) {
-                $lookup[$key] = [$base, $label];
-            }
-        }
-        $key = ExerciseMedia::keyFor($name);
-        if (! isset($lookup[$key])) {
+        $resolved = self::resolveFamilyKey(ExerciseMedia::keyFor($name));
+        if ($resolved === null) {
             return $e;
         }
-        [$base, $labelFromName] = $lookup[$key];
+        [$base, $labelFromName] = $resolved;
 
         $variations = [];
         foreach ($this->buildLibrary($equipments, false) as $list) {
@@ -802,7 +823,7 @@ class AiWorkoutService
             } else {
                 $eqStr = strtolower((string) ($e['equipment'] ?? ''));
                 $label = $labels[0] ?? $labelFromName;
-                foreach (['cable' => 'Cable', 'smith' => 'Smith Machine', 'dumbbell' => 'Dumbbell', 'hack' => 'Hack', 'ez bar' => 'Barbell', 'barbell' => 'Barbell'] as $kw => $lab) {
+                foreach (['cable' => 'Cable', 'smith' => 'Smith Machine', 'kettlebell' => 'Kettlebell', 'dumbbell' => 'Dumbbell', 'hack' => 'Hack', 'ez bar' => 'Barbell', 'barbell' => 'Barbell'] as $kw => $lab) {
                     if (str_contains($eqStr, $kw) && in_array($lab, $labels, true)) {
                         $label = $lab;
                         break;
