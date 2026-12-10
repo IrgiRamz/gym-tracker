@@ -949,61 +949,93 @@ class AiWorkoutService
      * Ditampilkan sebagai info "Melatih: ..." di modal pilih gerakan saat sesi,
      * agar pelatih & klien tahu gerakan ini melatih otot apa.
      */
+    /**
+     * Detail otot yang dilatih tiap gerakan, sampai ke sub-bagiannya (dada tengah
+     * vs dada luar, paha dalam vs paha luar, bahu depan/samping/belakang, dst)
+     * sesuai permintaan Coach Neil. Kunci = ExerciseMedia::keyFor(nama gerakan).
+     */
     private function muscleDetails(): array
     {
         return [
-            'shoulder press' => 'Bahu (deltoid), trisep',
-            'chest press' => 'Dada, bahu depan, dan trisep',
-            'incline press' => 'Dada atas, bahu depan, dan trisep',
-            'row' => 'Punggung tengah dan lebar (lat), bisep',
-            'fly' => 'Dada (pektoral)',
-            'crunch' => 'Perut (otot perut bagian depan)',
-            'kickback' => 'Bokong (gluteus maximus)',
-            'woodchopper' => 'Perut samping (oblik)',
-            'dead hang' => 'Genggaman & lengan bawah (forearm), bahu, dan punggung (lat)',
-            'bulgarian split squat' => 'Paha depan (quadriceps), bokong (gluteus), dan paha belakang',
-            'step up' => 'Paha depan (quadriceps), bokong (gluteus), dan betis',
-            'reverse pec deck fly' => 'Bahu belakang (deltoid posterior) dan punggung atas',
-            'bicep curl' => 'Bisep (lengan atas bagian depan)',
-            'cable crunch' => 'Perut (otot perut bagian depan)',
-            'cable fly' => 'Dada (pektoral)',
-            'cable kickback' => 'Bokong (gluteus maximus)',
-            'cable woodchopper' => 'Perut samping (oblik)',
-            'calf raise' => 'Betis',
-            'calf raises' => 'Betis',
-            'chest press' => 'Dada, bahu depan, dan trisep',
-            'chest press machine' => 'Dada, bahu depan, dan trisep',
-            'bench press' => 'Dada, bahu depan, dan trisep',
-            'dumbbell bench press' => 'Dada, bahu depan, dan trisep',
-            'incline dumbbell press' => 'Dada atas, bahu depan, dan trisep',
-            'pec deck' => 'Dada (pektoral)',
-            'deadlift' => 'Punggung bawah, bokong, dan paha belakang',
-            'romanian deadlift' => 'Paha belakang (hamstring), bokong, dan punggung bawah',
-            'dumbbell row' => 'Punggung tengah dan lebar (lat), bisep',
-            'seated row' => 'Punggung tengah, bisep',
-            'seated cable row' => 'Punggung tengah, bisep',
-            'lat pulldown' => 'Punggung lebar (latissimus dorsi), bisep',
-            'straight arm pulldown' => 'Punggung lebar (latissimus dorsi)',
-            'dumbbell shoulder press' => 'Bahu (deltoid), trisep',
-            'shoulder press machine' => 'Bahu (deltoid), trisep',
+            // Dada: press = dada tengah/depan, incline = dada atas, decline = dada bawah,
+            // fly/pec deck = dada luar (regangan), wide push up = dada luar.
+            'chest press' => 'Dada tengah/depan (pektoral), bahu depan, trisep',
+            'chest press machine' => 'Dada tengah/depan (pektoral), bahu depan, trisep',
+            'bench press' => 'Dada tengah/depan (pektoral), bahu depan, trisep',
+            'dumbbell bench press' => 'Dada tengah/depan (pektoral), bahu depan, trisep',
+            'push up' => 'Dada tengah/depan (pektoral), bahu depan, trisep',
+            'wide push up' => 'Dada luar (pektoral), bahu depan, trisep',
+            'incline press' => 'Dada atas, bahu depan, trisep',
+            'incline dumbbell press' => 'Dada atas, bahu depan, trisep',
+            'decline press' => 'Dada bawah, bahu depan, trisep',
+            'fly' => 'Dada luar (pektoral), bahu depan',
+            'cable fly' => 'Dada luar (pektoral), bahu depan',
+            'pec deck' => 'Dada luar (pektoral), bahu depan',
+            // Bahu: press = depan+tengah, lateral = samping, front = depan, reverse/face pull = belakang.
+            'shoulder press' => 'Bahu depan & tengah (deltoid), trisep',
+            'dumbbell shoulder press' => 'Bahu depan & tengah (deltoid), trisep',
+            'shoulder press machine' => 'Bahu depan & tengah (deltoid), trisep',
+            'lateral raise' => 'Bahu samping/tengah (deltoid medial)',
             'front raise' => 'Bahu depan (deltoid anterior)',
-            'lateral raise' => 'Bahu samping (deltoid medial)',
-            'goblet squat' => 'Paha depan (quadriceps), bokong',
-            'squat' => 'Paha depan (quadriceps), bokong',
-            'barbell squat' => 'Paha depan (quadriceps), bokong',
-            'smith machine squat' => 'Paha depan (quadriceps), bokong',
-            'hack squat' => 'Paha depan (quadriceps)',
-            'leg press' => 'Paha depan (quadriceps), bokong',
-            'leg curl' => 'Paha belakang (hamstring)',
-            'leg extension' => 'Paha depan (quadriceps)',
-            'lunges' => 'Paha depan, bokong, dan betis',
-            'walking lunges' => 'Paha depan, bokong, dan betis',
-            'hip thrust' => 'Bokong (gluteus maximus), paha belakang',
-            'russian twist' => 'Perut samping (oblik), perut',
+            'reverse pec deck fly' => 'Bahu belakang (deltoid posterior), punggung atas',
+            'face pull' => 'Bahu belakang, punggung atas (trap), rotator cuff',
+            // Punggung: pulldown = lebar/samping (lat), row = tengah (rhomboid/trap tengah).
+            'lat pulldown' => 'Punggung lebar/samping (latissimus dorsi), bisep',
+            'straight arm pulldown' => 'Punggung lebar/samping (latissimus dorsi)',
+            'row' => 'Punggung tengah (rhomboid & trap tengah), punggung lebar (lat), bisep',
+            'dumbbell row' => 'Punggung tengah (rhomboid & trap tengah), punggung lebar (lat), bisep',
+            'seated row' => 'Punggung tengah (rhomboid & trap tengah), bisep',
+            'seated cable row' => 'Punggung tengah (rhomboid & trap tengah), bisep',
+            'dead hang' => 'Genggaman & lengan bawah (forearm), bahu, punggung lebar (lat)',
+            // Lengan.
+            'bicep curl' => 'Bisep (lengan atas bagian depan)',
+            'hammer curl' => 'Bisep & lengan bawah (brachialis, brachioradialis)',
             'triceps extension' => 'Trisep (lengan atas bagian belakang)',
             'triceps pushdown' => 'Trisep (lengan atas bagian belakang)',
-            'plank' => 'Perut (core)',
+            // Kaki & paha: depan (quadriceps), belakang (hamstring), dalam (adductor), luar (abductor).
+            'squat' => 'Paha depan (quadriceps), bokong (gluteus)',
+            'barbell squat' => 'Paha depan (quadriceps), bokong (gluteus)',
+            'smith machine squat' => 'Paha depan (quadriceps), bokong (gluteus)',
+            'goblet squat' => 'Paha depan (quadriceps), bokong (gluteus)',
+            'kettlebell goblet squat' => 'Paha depan (quadriceps), bokong (gluteus)',
+            'hack squat' => 'Paha depan (quadriceps), bokong (gluteus)',
+            'leg press' => 'Paha depan (quadriceps), bokong, paha belakang',
+            'leg extension' => 'Paha depan (quadriceps)',
             'wall sit' => 'Paha depan (quadriceps)',
+            'leg curl' => 'Paha belakang (hamstring)',
+            'seated leg curl' => 'Paha belakang (hamstring)',
+            'hamstring curl' => 'Paha belakang (hamstring)',
+            'lunges' => 'Paha depan (quadriceps), bokong, betis',
+            'walking lunges' => 'Paha depan (quadriceps), bokong, betis',
+            'bulgarian split squat' => 'Paha depan (quadriceps), bokong (gluteus), paha belakang',
+            'step up' => 'Paha depan (quadriceps), bokong (gluteus), betis',
+            'abductor machine' => 'Paha luar (abductor: gluteus medius)',
+            'hip abduction' => 'Paha luar (abductor: gluteus medius)',
+            'cable hip abduction' => 'Paha luar (abductor: gluteus medius)',
+            'adductor machine' => 'Paha dalam (adductor)',
+            'hip adduction' => 'Paha dalam (adductor)',
+            'cable hip adduction' => 'Paha dalam (adductor)',
+            'calf raise' => 'Betis (gastrocnemius & soleus)',
+            'calf raises' => 'Betis (gastrocnemius & soleus)',
+            'calf raises di leg press machine' => 'Betis (gastrocnemius & soleus)',
+            // Bokong & rantai belakang.
+            'hip thrust' => 'Bokong (gluteus maximus), paha belakang',
+            'glute bridge' => 'Bokong (gluteus maximus), paha belakang',
+            'kickback' => 'Bokong atas (gluteus maximus & medius)',
+            'cable kickback' => 'Bokong atas (gluteus maximus & medius)',
+            'cable pull through' => 'Bokong (gluteus), paha belakang (hamstring)',
+            'romanian deadlift' => 'Paha belakang (hamstring), bokong, punggung bawah',
+            'deadlift' => 'Bokong, paha belakang (hamstring), punggung bawah',
+            'deadlift sumo' => 'Bokong, paha dalam (adductor), paha depan',
+            'sumo deadlift' => 'Bokong, paha dalam (adductor), paha depan',
+            'kettlebell swing' => 'Bokong, paha belakang, punggung bawah, perut (core)',
+            // Perut: crunch = atas/depan, twist/woodchopper = samping (oblik).
+            'crunch' => 'Perut atas & depan (rectus abdominis)',
+            'cable crunch' => 'Perut atas & depan (rectus abdominis)',
+            'russian twist' => 'Perut samping (oblik), perut depan',
+            'woodchopper' => 'Perut samping (oblik)',
+            'cable woodchopper' => 'Perut samping (oblik)',
+            'plank' => 'Perut (core: rectus abdominis & transversus)',
         ];
     }
 
@@ -1019,10 +1051,40 @@ class AiWorkoutService
         if (isset($map[$key])) {
             return $map[$key];
         }
-        $equipments = Equipment::where('is_available', true)->pluck('name')->all();
-        $lib = $this->buildLibrary($equipments, false);
-        $area = $this->muscleAreaFor($name, $dayLabel, $lib);
+        // Nama varian keluarga (mis. "Lunges dengan Kettlebell") ikut detail nama dasarnya.
+        $base = self::familyBaseFor($name);
+        if ($base && isset($map[ExerciseMedia::keyFor($base)])) {
+            return $map[ExerciseMedia::keyFor($base)];
+        }
+        if ($this->muscleLibCache === null) {
+            $equipments = Equipment::where('is_available', true)->pluck('name')->all();
+            $this->muscleLibCache = $this->buildLibrary($equipments, false);
+        }
+        $area = $this->muscleAreaFor($name, $dayLabel, $this->muscleLibCache);
         return $area === 'Seluruh Tubuh' ? null : $area;
+    }
+
+    private ?array $muscleLibCache = null;
+
+    /**
+     * Peta keyFor(nama gerakan) -> detail otot untuk frontend (baris "Melatih: ..."
+     * di kartu sesi live, modal rencana, dan Lihat Program). Mencakup semua entri
+     * muscleDetails plus nama gerakan yang dikenal aplikasi (pustaka, media, program
+     * aktif) yang diselesaikan lewat muscleFor agar gerakan hasil AI pun terisi.
+     */
+    public function muscleMap(): array
+    {
+        $map = $this->muscleDetails();
+        foreach (ExerciseMedia::knownNames() as $name) {
+            $key = ExerciseMedia::keyFor($name);
+            if (! isset($map[$key])) {
+                $detail = $this->muscleFor($name);
+                if ($detail !== null) {
+                    $map[$key] = $detail;
+                }
+            }
+        }
+        return $map;
     }
 
     /** Daftar area otot yang dikenal pustaka (untuk pilihan Tambah Gerakan). */

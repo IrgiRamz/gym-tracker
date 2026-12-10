@@ -26,6 +26,7 @@ class ClientController extends Controller
             'equipmentCount' => Equipment::where('is_available', true)->count(),
             'equipmentImages' => Equipment::imageMap(),
             'exerciseMedia' => ExerciseMedia::mediaMap(),
+            'muscleMap' => app(AiWorkoutService::class)->muscleMap(),
         ]);
     }
 

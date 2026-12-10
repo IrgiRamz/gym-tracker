@@ -195,6 +195,8 @@
     const EQUIPMENT_IMAGES = @json($equipmentImages ?? []);
     // Peta kunci nama gerakan => {url, kind} contoh gerakan (hanya gerakan yang punya media).
     const EXERCISE_MEDIA = @json($exerciseMedia ?? []);
+    const MUSCLE_MAP = @json($muscleMap ?? []);
+    const muscleLine = name => MUSCLE_MAP[mvKey(name)] ? `<div class="small mb-2" style="color:var(--pink-dark)">🎯 Melatih: ${esc(MUSCLE_MAP[mvKey(name)])}</div>` : '';
     // Kunci pencocokan nama gerakan; wajib identik dengan ExerciseMedia::keyFor() di server.
     const mvKey = s => String(s ?? '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim().replace(/\s+/g, ' ');
     const MONTHS = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
@@ -381,6 +383,7 @@
                 ${(EXERCISE_MEDIA[mvKey(x.name)] || EQUIPMENT_IMAGES[x.equipment]) ? `<div class="position-absolute top-0 end-0 m-2 d-flex gap-1">${EXERCISE_MEDIA[mvKey(x.name)] ? `<button type="button" class="btn btn-soft btn-sm" title="Lihat contoh gerakan" data-mv-play="${esc(x.name)}"><i class="bi bi-play-circle"></i></button>` : ''}${EQUIPMENT_IMAGES[x.equipment] ? `<button type="button" class="btn btn-soft btn-sm" title="Lihat foto alat" data-eq-photo="${esc(x.equipment)}"><i class="bi bi-eye"></i></button>` : ''}</div>` : ''}
                 <div class="fw-bold">${esc(x.name)}${x.extra ? ' <span class="badge rounded-pill" style="background:var(--pink)">Tambahan</span>' : ''}</div>
                 <div class="small text-secondary mb-2 ex-target">Target ${esc(x.sets_reps)}${x.target_kg > 0 ? ' &middot; ' + esc(x.target_kg) + ' kg' : ''} &middot; ${esc(x.equipment)}</div>
+                ${muscleLine(x.name)}
                 ${(x.variations && x.variations.length > 1) ? `<div class="d-flex flex-wrap align-items-center gap-1 mb-2"><span class="small text-secondary me-1">Variasi:</span>${x.variations.map(v => `<button type="button" class="btn btn-sm ${v.label === x.variation ? 'btn-pink' : 'btn-soft'}" data-var-pick="${esc(v.label)}">${esc(v.label)}</button>`).join('')}</div>` : ''}
                 ${x.last ? `<div class="small text-secondary mb-2"><i class="bi bi-clock-history"></i> Terakhir${x.last.via ? ` (${esc(x.last.via)})` : (x.last.variation ? ` (${esc(x.last.variation)})` : '')} ${esc(x.last.date_label)}${x.last.per_set ? ' (S = Set)' : ''}: ${esc(x.last.label)}</div>` : ''}
                 <div class="set-rows">
@@ -690,6 +693,7 @@
                 </div>
                 <div class="fw-bold">${esc(x.name)}${x.timed ? ' <span class="badge rounded-pill" style="background:var(--pink)">Durasi</span>' : ''}</div>
                 <div class="small text-secondary">Target ${esc(x.sets_reps)}${x.target_kg > 0 ? ' &middot; ' + esc(x.target_kg) + ' kg' : ''} &middot; ${esc(x.equipment)}</div>
+                ${muscleLine(x.name)}
                 ${(x.variations && x.variations.length > 1) ? `<div class="d-flex flex-wrap align-items-center gap-1 mt-1"><span class="small text-secondary me-1">Variasi:</span>${x.variations.map(v => `<button type="button" class="btn btn-sm ${v.label === x.variation ? 'btn-pink' : 'btn-soft'}" data-plan-var="${i}" data-var-label="${esc(v.label)}">${esc(v.label)}</button>`).join('')}</div>` : ''}
                 ${x.last ? `<div class="small text-secondary"><i class="bi bi-clock-history"></i> Terakhir${x.last.via ? ` (${esc(x.last.via)})` : (x.last.variation ? ` (${esc(x.last.variation)})` : '')} ${esc(x.last.date_label)}${x.last.per_set ? ' (S = Set)' : ''}: ${esc(x.last.label)}</div>` : ''}
                 ${x.tip ? `<div class="tip">💡 ${esc(x.tip)}</div>` : ''}

@@ -468,6 +468,8 @@
     const EQUIPMENT_IMAGES = @json($equipmentImages ?? []);
     // Peta kunci nama gerakan => {url, kind} contoh gerakan (hanya gerakan yang punya media).
     const EXERCISE_MEDIA = @json($exerciseMedia ?? []);
+    const MUSCLE_MAP = @json($muscleMap ?? []);
+    const muscleLine = name => MUSCLE_MAP[mvKey(name)] ? `<div class="small" style="color:var(--pink-dark)">🎯 Melatih: ${escP(MUSCLE_MAP[mvKey(name)])}</div>` : '';
     // Kunci pencocokan nama gerakan; wajib identik dengan ExerciseMedia::keyFor() di server.
     const mvKey = s => String(s ?? '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim().replace(/\s+/g, ' ');
 
@@ -703,6 +705,7 @@
             <div class="mb-3"><div class="fw-bold mb-2" style="color:var(--pink-dark)">${escP(p.day_label)}</div>
             <div class="ex-list" data-program="${p.id}">${p.exercises_json.map((x, xi) => `<div class="ex-row" data-index="${xi}"><span class="ex-grip float-start" title="Tahan dan geser untuk mengubah urutan"><i class="bi bi-grip-vertical"></i></span><button type="button" class="btn btn-soft btn-sm float-end ms-1" title="Ganti gerakan ini dengan gerakan lain satu otot" data-swap-ex data-program="${p.id}" data-index="${xi}"><i class="bi bi-arrow-repeat"></i> Ganti</button><button type="button" class="btn btn-outline-danger btn-sm float-end ms-1" title="Hapus gerakan ini dari program" data-del-ex data-program="${p.id}" data-index="${xi}"><i class="bi bi-trash"></i></button>${EXERCISE_MEDIA[mvKey(x.name)] ? `<button type="button" class="btn btn-soft btn-sm float-end ms-1" title="Lihat contoh gerakan" data-mv-play="${escP(x.name)}"><i class="bi bi-play-circle"></i></button>` : ''}${EQUIPMENT_IMAGES[x.equipment] ? `<button type="button" class="btn btn-soft btn-sm float-end" title="Lihat foto alat" data-eq-photo="${escP(x.equipment)}"><i class="bi bi-eye"></i></button>` : ''}<div class="fw-bold">${escP(x.name)}</div>
                 <div class="small">${escP(x.sets_reps)} &middot; ${x.target_kg > 0 ? escP(x.target_kg) + ' kg' : 'berat badan'} &middot; <span class="text-secondary">${escP(x.equipment)}</span></div>
+                ${muscleLine(x.name)}
                 <div class="tip">💡 ${escP(x.tip)}</div></div>`).join('')}</div><button type="button" class="btn btn-soft btn-sm w-100 mt-1" data-add-ex data-program="${p.id}"><i class="bi bi-plus-circle"></i> Tambah Gerakan</button></div>`).join('') || '<div class="text-secondary">Belum ada program.</div>';
         initSortables();
     }
