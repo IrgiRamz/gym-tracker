@@ -356,6 +356,7 @@ class AiWorkoutService
                 $ex('Dumbbell Shoulder Press', 'dumbbell', '3 x 12', 4, 'Jaga perut tetap kencang.'),
                 $ex('Lateral Raise', 'dumbbell', '3 x 12', 2, 'Siku sedikit ditekuk, jangan diayun.'),
                 $ex('Front Raise', 'dumbbell', '3 x 12', 3, 'Angkat dumbbell ke depan sampai setinggi bahu, turun perlahan jangan diayun.'),
+                $ex('Reverse Pec Deck Fly', 'pec deck', '3 x 12', 15, 'Duduk menghadap mesin, dada menempel di bantalan, buka lengan ke belakang sampai sejajar bahu, fokus di bahu belakang.'),
                 $ex('Bicep Curl', ['dumbbell', 'ez bar'], '3 x 12', 3, 'Siku tetap dekat badan.'),
                 $ex('Triceps Pushdown', 'cable', '3 x 12', 10, 'Siku menempel badan, tekan sampai lurus.'),
                 $ex('Shoulder Press Machine', 'shoulder press', '3 x 12', 10, 'Jangan kunci siku di atas.'),
@@ -466,6 +467,11 @@ class AiWorkoutService
     private function muscleAreaFor(string $name, string $dayLabel, array $lib): string
     {
         $n = ExerciseMedia::keyFor($name);
+        // Pengecualian spesifik: Reverse Pec Deck Fly melatih bahu belakang, bukan dada,
+        // walau namanya mengandung kata 'pec' dan 'fly' (aturan Dada akan menangkapnya duluan).
+        if (str_contains($n, 'reverse pec deck') || str_contains($n, 'rear delt fly')) {
+            return 'Lengan & Bahu';
+        }
         $rules = [
             'Bokong (Glutes)' => ['hip thrust', 'glute', 'kickback', 'abduction', 'romanian deadlift', 'donkey kick'],
             'Kaki & Paha' => ['leg curl', 'leg extension', 'leg press', 'squat', 'lunge', 'calf', 'step up', 'hack', 'wall sit'],
@@ -840,6 +846,7 @@ class AiWorkoutService
             'dead hang' => 'Genggaman & lengan bawah (forearm), bahu, dan punggung (lat)',
             'bulgarian split squat' => 'Paha depan (quadriceps), bokong (gluteus), dan paha belakang',
             'step up' => 'Paha depan (quadriceps), bokong (gluteus), dan betis',
+            'reverse pec deck fly' => 'Bahu belakang (deltoid posterior) dan punggung atas',
             'bicep curl' => 'Bisep (lengan atas bagian depan)',
             'cable crunch' => 'Perut (otot perut bagian depan)',
             'cable fly' => 'Dada (pektoral)',
