@@ -2,7 +2,6 @@
 
 namespace App\Services;
 
-use App\Models\Client;
 use App\Models\Schedule;
 
 /**
@@ -18,10 +17,11 @@ use App\Models\Schedule;
  * ringkas satu baris bila ruang tidak cukup; catatan coach dilewati bila
  * tidak muat (tetap ada di History dan laporan WA).
  *
- * Isi grafik kenaikan (chartSeries): prioritas tren BERAT BADAN dari
- * pengukuran komposisi tubuh (butuh >= 2 pengukuran); bila belum ada, tren
- * beban top set gerakan yang kenaikannya paling terasa (butuh >= 2 sesi);
- * bila dua-duanya belum ada, kartu tampil tanpa grafik.
+ * Blok progres per otot (progressByMuscle di AiWorkoutService): progress bar
+ * per bagian otot dari beban terberat pertama sampai terakhir gerakan wakilnya;
+ * hanya area yang naik yang tampil, dan bloknya hilang bila belum ada data
+ * kenaikan (klien baru). Blok pengukuran terakhir tetap menampilkan angka
+ * komposisi tubuh terbaru.
  *
  * Tipografi memakai Plus Jakarta Sans (font aplikasi) dari resources/fonts;
  * bila berkasnya hilang, jatuh ke DejaVu Sans bawaan server. "Logo" Neil
@@ -65,7 +65,7 @@ class CardImageService
         $x = self::M;
 
         $perf = $schedule->normalizedPerformance();
-        $series = $this->chartSeries($client, $schedule);
+        $bars = app(AiWorkoutService::class)->progressByMuscle($client, $schedule)['areas'];
         $latest = $client->measurements()->get()->last();
         $nameLines = array_slice($this->wrap($client->name, 'xbold', 56, $cw), 0, 2);
         $tight = count($nameLines) >= 2;
@@ -109,43 +109,11 @@ class CardImageService
         }
         $y += 126;
 
-        // ===== Grafik kenaikan =====
-        if ($series) {
-            $this->text($im, 23, $x, $y + 52, $muted, 'semibold', 'GRAFIK KENAIKAN');
-            $this->text($im, 30, $x, $y + 100, $ink, 'bold', $series['title']);
-            $chartH = $tight ? 176 : 208;
-            if ($series['kind'] === 'weight') {
-                $pts = $series['series'][0]['points'];
-                $delta = $pts[count($pts) - 1]['value'] - $pts[0]['value'];
-                $deltaTxt = ($delta > 0 ? '+' : '') . $this->fmt($delta) . ' ' . $series['unit'];
-                $this->text($im, 27, self::W - $x, $y + 54, $accent, 'bold', $deltaTxt, 'right');
-                $this->drawChart($im, $x, $y + 122, $cw, $chartH, $pts, $accent, $muted, $faint, $ink);
-                $y += 122 + $chartH + 34;
-            } else {
-                // Multi-garis: satu garis per gerakan yang bebannya naik/stabil, warna
-                // berbeda per gerakan, plus legenda warna -> gerakan + angka awal/akhir.
-                $palette = $male
-                    ? ['#1e40af', '#db2777', '#16a34a', '#d97706']
-                    : ['#db2777', '#2563eb', '#16a34a', '#d97706'];
-                $colors = array_map(fn ($hex) => $this->rgb($im, $hex), $palette);
-                $this->drawChartMulti($im, $x, $y + 122, $cw, $chartH, $series, $colors, $muted, $faint);
-                $ly = $y + 122 + $chartH + 18;
-                foreach ($series['series'] as $si => $sr) {
-                    $col = $colors[$si % count($colors)];
-                    imagefilledellipse($im, $x + 10, $ly - 8, 18, 18, $col);
-                    $nameTxt = $this->fit($sr['name'], 'semibold', 24, 400);
-                    $nx = $x + 36;
-                    $this->text($im, 24, $nx, $ly, $ink, 'semibold', $nameTxt);
-                    $nx += $this->textWidth(24, 'semibold', $nameTxt) + 16;
-                    $valTxt = $this->fmt($sr['first']) . ' → ' . $this->fmt($sr['last']) . ' kg';
-                    $this->text($im, 24, $nx, $ly, $muted, 'regular', $valTxt);
-                    $nx += $this->textWidth(24, 'regular', $valTxt) + 14;
-                    $d = $sr['last'] - $sr['first'];
-                    $this->text($im, 24, $nx, $ly, $col, 'bold', '(' . ($d > 0 ? '+' : '') . $this->fmt($d) . ')');
-                    $ly += 36;
-                }
-                $y = $ly + 12;
-            }
+        // ===== Progres per bagian otot (progress bar) =====
+        if ($bars) {
+            $this->text($im, 23, $x, $y + 52, $muted, 'semibold', 'PROGRES PER OTOT');
+            $this->text($im, 30, $x, $y + 100, $ink, 'bold', 'Kenaikan per Bagian Otot');
+            $y += 122 + $this->drawMuscleBars($im, $x, $y + 122, $cw, $bars, $ink, $muted, $accent, $soft) + 10;
         }
 
         // ===== Highlight gerakan: nama + beban TERBERAT saja (tanpa rincian set) =====
@@ -154,10 +122,13 @@ class CardImageService
         // Baris yang ringkas membuat SEMUA gerakan hari itu bisa tampil.
         if ($perf) {
             $cap = 8;
-            if ($series && $latest) {
+            if ($bars && $latest) {
                 $cap = 6;
-            } elseif ($series || $latest) {
+            } elseif ($bars || $latest) {
                 $cap = 7;
+            }
+            if ($bars && count($bars) <= 2 && $cap < 8) {
+                $cap++; // blok bar pendek, satu baris highlight ekstra masih muat
             }
             if ($tight) {
                 $cap = max(4, $cap - 1);
@@ -281,18 +252,14 @@ class CardImageService
         $totalMinutes = (int) $done->sum('duration_minutes');
         $firstDate = $done->first()?->scheduled_date ?? $schedule->scheduled_date;
 
-        $series = $this->chartSeries($client, $schedule);
-        $gainer = null;
+        $progress = app(AiWorkoutService::class)->progressByMuscle($client, $schedule);
+        $bars = $progress['areas'];
+        $gainer = $progress['best'];
         $weightDelta = null;
-        if ($series) {
-            if ($series['kind'] === 'loads') {
-                $s0 = $series['series'][0];
-                if (($s0['delta'] ?? 0) > 0) {
-                    $gainer = $s0;
-                }
-            } else {
-                $pts = $series['series'][0]['points'];
-                $weightDelta = $pts[count($pts) - 1]['value'] - $pts[0]['value'];
+        if (! $gainer) {
+            $measures = $client->measurements()->get();
+            if ($measures->count() >= 2) {
+                $weightDelta = (float) $measures->last()->weight_kg - (float) $measures->first()->weight_kg;
             }
         }
 
@@ -385,49 +352,16 @@ class CardImageService
         $this->rrect($im, $pillX, $y + 26, $pillX + $pillW, $y + 82, 28, $accent);
         $this->text($im, 24, self::W / 2, $y + 65, $white, 'bold', $pillTxt, 'center');
 
-        // ===== Grafik perjalanan (mengisi ruang tengah; hanya bila ada seri & ruang cukup) =====
-        if ($series) {
-            $legendRows = $series['kind'] === 'loads' ? count($series['series']) : 0;
+        // ===== Progres per otot (mengisi ruang tengah; hanya bila ada data & ruang cukup) =====
+        if ($bars) {
             $base = $y + 82 + 14; // tepat di bawah pil indikator
-            $chartH = 184;
-            $need = 122 + $chartH + ($legendRows ? 18 + $legendRows * 36 + 12 : 34);
-            if ($base + $need > self::FOOTER_Y - 36 && $legendRows > 3) {
-                // Ruang hampir habis: legenda dipangkas ke 3 gerakan teratas.
-                $series['series'] = array_slice($series['series'], 0, 3);
-                $legendRows = 3;
-                $need = 122 + $chartH + 18 + $legendRows * 36 + 12;
+            while ($bars && $base + 122 + count($bars) * 74 + 10 > self::FOOTER_Y - 36) {
+                array_pop($bars); // ruang sempit: buang area kenaikan terkecil
             }
-            if ($base + $need <= self::FOOTER_Y - 36) {
-                $this->text($im, 23, $x, $base + 52, $muted, 'semibold', 'GRAFIK KENAIKAN');
-                $this->text($im, 30, $x, $base + 100, $ink, 'bold', $series['title']);
-                if ($series['kind'] === 'weight') {
-                    $pts = $series['series'][0]['points'];
-                    $delta = $pts[count($pts) - 1]['value'] - $pts[0]['value'];
-                    $deltaTxt = ($delta > 0 ? '+' : '') . $this->fmt($delta) . ' ' . $series['unit'];
-                    $this->text($im, 27, self::W - $x, $base + 54, $accent, 'bold', $deltaTxt, 'right');
-                    $this->drawChart($im, $x, $base + 122, $cw, $chartH, $pts, $accent, $muted, $faint, $ink);
-                } else {
-                    $palette = $variant === 2
-                        ? [$pal['accent'], '#60a5fa', '#4ade80', '#fbbf24']
-                        : [$pal['accent'], '#2563eb', '#16a34a', '#d97706'];
-                    $colors = array_map(fn ($hex) => $this->rgb($im, $hex), $palette);
-                    $this->drawChartMulti($im, $x, $base + 122, $cw, $chartH, $series, $colors, $muted, $faint);
-                    $ly = $base + 122 + $chartH + 18;
-                    foreach ($series['series'] as $si => $sr) {
-                        $col = $colors[$si % count($colors)];
-                        imagefilledellipse($im, $x + 10, $ly - 8, 18, 18, $col);
-                        $nameTxt = $this->fit($sr['name'], 'semibold', 24, 400);
-                        $nx = $x + 36;
-                        $this->text($im, 24, $nx, $ly, $ink, 'semibold', $nameTxt);
-                        $nx += $this->textWidth(24, 'semibold', $nameTxt) + 16;
-                        $valTxt = $this->fmt($sr['first']) . ' → ' . $this->fmt($sr['last']) . ' kg';
-                        $this->text($im, 24, $nx, $ly, $muted, 'regular', $valTxt);
-                        $nx += $this->textWidth(24, 'regular', $valTxt) + 14;
-                        $d = $sr['last'] - $sr['first'];
-                        $this->text($im, 24, $nx, $ly, $col, 'bold', '(' . ($d > 0 ? '+' : '') . $this->fmt($d) . ')');
-                        $ly += 36;
-                    }
-                }
+            if ($bars) {
+                $this->text($im, 23, $x, $base + 52, $muted, 'semibold', 'PROGRES PER OTOT');
+                $this->text($im, 30, $x, $base + 100, $ink, 'bold', 'Kenaikan per Bagian Otot');
+                $this->drawMuscleBars($im, $x, $base + 122, $cw, $bars, $ink, $muted, $accent, $soft);
             }
         }
 
@@ -729,171 +663,29 @@ class CardImageService
     }
 
     /**
-     * Data grafik kenaikan: tren berat badan dari pengukuran (>= 2 titik),
-     * atau multi-seri tren beban top set semua gerakan yang naik/stabil (>= 2 sesi).
+     * Bar progres per bagian otot: satu baris per area berisi nama area + gerakan
+     * wakilnya, angka beban awal -> terakhir (+kenaikan kg), dan bar yang panjangnya
+     * sebanding persen kenaikan (area dengan kenaikan persen terbesar = bar penuh).
+     * Mengembalikan tinggi yang terpakai (tanpa header blok).
      */
-    private function chartSeries(Client $client, Schedule $current): ?array
+    private function drawMuscleBars($im, int $x, int $y, int $w, array $areas, $ink, $muted, $accent, $track): int
     {
-        $measurements = $client->measurements()->get();
-        if ($measurements->count() >= 2) {
-            return [
-                'kind' => 'weight',
-                'title' => 'Berat Badan',
-                'unit' => 'kg',
-                'series' => [[
-                    'name' => 'Berat Badan',
-                    'points' => $measurements->map(fn ($m) => [
-                        'label' => $m->measured_at->translatedFormat('d M'),
-                        'value' => (float) $m->weight_kg,
-                    ])->all(),
-                ]],
-            ];
+        $maxPct = max(array_column($areas, 'pct'));
+        $rowH = 74;
+        foreach ($areas as $i => $a) {
+            $ry = $y + $i * $rowH;
+            $right = $this->fmt($a['first']) . ' \u{2192} ' . $this->fmt($a['last']) . ' kg (+' . $this->fmt($a['delta']) . ')';
+            $rightW = $this->textWidth(26, 'bold', $right);
+            $lw = $this->text($im, 28, $x, $ry + 32, $ink, 'bold', $a['area']);
+            $cap = ' \u{00B7} ' . $a['exercise'];
+            $this->text($im, 24, $x + $lw, $ry + 32, $muted, 'regular',
+                $this->fit($cap, 'regular', 24, max(0, (int) ($w - $lw - $rightW - 24))));
+            $this->text($im, 26, $x + $w, $ry + 32, $accent, 'bold', $right, 'right');
+            $this->rrect($im, $x, $ry + 46, $x + $w, $ry + 64, 9, $track);
+            $fillW = max(36, (int) round($w * $a['pct'] / $maxPct));
+            $this->rrect($im, $x, $ry + 46, $x + $fillW, $ry + 64, 9, $accent);
         }
-
-        $done = $client->schedules()->where('status', 'completed')
-            ->where(fn ($q) => $q->where('finished_at', '<', $current->finished_at)
-                ->orWhere(fn ($q2) => $q2->where('finished_at', $current->finished_at)->where('id', '<=', $current->id)))
-            ->orderBy('finished_at')->orderBy('id')->limit(30)->get();
-        $byKey = [];
-        foreach ($done as $xi => $s) {
-            foreach ($s->normalizedPerformance() as $p) {
-                if (($p['kg'] ?? 0) <= 0 || ($p['timed'] ?? false)) {
-                    continue;
-                }
-                $key = \App\Models\ExerciseMedia::keyFor($p['name']);
-                $byKey[$key]['name'] = $p['name'];
-                $byKey[$key]['points'][] = ['xi' => $xi, 'label' => $s->scheduled_date->translatedFormat('d M'), 'value' => (float) $p['kg']];
-            }
-        }
-        $cands = [];
-        foreach ($byKey as $cand) {
-            $pts = $cand['points'];
-            if (count($pts) < 2) {
-                continue;
-            }
-            $cand['first'] = $pts[0]['value'];
-            $cand['last'] = $pts[count($pts) - 1]['value'];
-            $cand['delta'] = $cand['last'] - $cand['first'];
-            $cand['pct'] = $cand['first'] > 0 ? $cand['delta'] / $cand['first'] : 0;
-            $cands[] = $cand;
-        }
-        if (! $cands) {
-            return null;
-        }
-        // Urutan tampil: yang bebannya NAIK dulu (persen kenaikan terbesar), lalu yang
-        // STABIL, penurunan paling akhir. Maksimal 4 garis agar tetap terbaca.
-        $rank = fn ($c) => $c['delta'] > 0 ? 0 : ($c['delta'] == 0 ? 1 : 2);
-        usort($cands, fn ($a, $b) => [$rank($a), -$a['pct'], -$a['delta'], -count($a['points'])]
-            <=> [$rank($b), -$b['pct'], -$b['delta'], -count($b['points'])]);
-        $picked = array_values(array_filter($cands, fn ($c) => $c['delta'] >= 0));
-        if (! $picked) {
-            $picked = [$cands[0]]; // semua turun: tampilkan satu yang paling mending
-        }
-        $picked = array_slice($picked, 0, 4);
-        return [
-            'kind' => 'loads',
-            'title' => count($picked) > 1 ? 'Kenaikan Beban Gerakan' : 'Beban ' . $picked[0]['name'],
-            'unit' => 'kg',
-            'axis' => count($done),
-            'first_label' => $done->first()->scheduled_date->translatedFormat('d M'),
-            'last_label' => $done->last()->scheduled_date->translatedFormat('d M'),
-            'series' => $picked,
-        ];
-    }
-
-    /** Gambar grafik garis sederhana: garis aksen, titik berlabel nilai pertama & terakhir. */
-    private function drawChart($im, int $x, int $y, int $w, int $h, array $points, $accent, $muted, $faint, $ink): void
-    {
-        $values = array_column($points, 'value');
-        $min = min($values);
-        $max = max($values);
-        if ($max - $min < 0.001) {
-            $max += 1;
-            $min -= 1;
-        }
-        $pad = ($max - $min) * 0.18;
-        $max += $pad;
-        $min = max(0, $min - $pad);
-        $top = $y + 44;          // ruang label nilai di atas titik tertinggi
-        $bottom = $y + $h - 40;  // ruang label tanggal di bawah
-        $n = count($points);
-        $px = fn (int $i) => $n === 1 ? $x + $w / 2 : $x + 26 + $i * ($w - 52) / ($n - 1);
-        $py = fn (float $v) => $bottom - ($v - $min) / ($max - $min) * ($bottom - $top);
-
-        for ($g = 0; $g <= 3; $g++) {
-            $gy = (int) ($top + ($bottom - $top) * $g / 3);
-            imagefilledrectangle($im, $x, $gy, $x + $w, $gy + 1, $faint);
-        }
-        imagesetthickness($im, 5);
-        for ($i = 0; $i < $n - 1; $i++) {
-            imageline($im, (int) $px($i), (int) $py($points[$i]['value']), (int) $px($i + 1), (int) $py($points[$i + 1]['value']), $accent);
-        }
-        imagesetthickness($im, 1);
-        foreach ($points as $i => $p) {
-            $cx = (int) $px($i);
-            $cy = (int) $py($p['value']);
-            imagefilledellipse($im, $cx, $cy, 22, 22, $accent);
-            $white = imagecolorallocate($im, 255, 255, 255);
-            imagefilledellipse($im, $cx, $cy, 11, 11, $white);
-            if ($i === 0 || $i === $n - 1) {
-                $align = $i === 0 ? 'left' : 'right';
-                $vx = $i === 0 ? $cx - 6 : $cx + 6;
-                $this->text($im, 26, $vx, $cy - 20, $ink, 'bold', $this->fmt($p['value']), $align);
-                $this->text($im, 21, $cx, $bottom + 32, $muted, 'regular', $p['label'], 'center');
-            }
-        }
-    }
-
-    /**
-     * Grafik multi-garis: beberapa tren beban dalam satu bidang. Tiap seri diskalakan ke
-     * rentang nilainya sendiri agar tren gerakan berbeban kecil tetap terbaca (garis datar
-     * digambar di tengah); angka asli awal -> akhir ada di legenda di bawah grafik.
-     * Posisi x mengikuti urutan sesi selesai klien (sumbu bersama), jadi garis yang
-     * titiknya dari sesi berbeda tetap sejajar waktunya.
-     */
-    private function drawChartMulti($im, int $x, int $y, int $w, int $h, array $chart, array $colors, $muted, $faint): void
-    {
-        $top = $y + 26;
-        $bottom = $y + $h - 40;
-        $n = max(2, (int) $chart['axis']);
-        $px = fn (int $xi) => $x + 26 + $xi * ($w - 52) / ($n - 1);
-        for ($g = 0; $g <= 3; $g++) {
-            $gy = (int) ($top + ($bottom - $top) * $g / 3);
-            imagefilledrectangle($im, $x, $gy, $x + $w, $gy + 1, $faint);
-        }
-        $white = imagecolorallocate($im, 255, 255, 255);
-        foreach ($chart['series'] as $si => $sr) {
-            $col = $colors[$si % count($colors)];
-            $vals = array_column($sr['points'], 'value');
-            $min = min($vals);
-            $max = max($vals);
-            $flat = ($max - $min) < 0.001;
-            if (! $flat) {
-                $pad = ($max - $min) * 0.15;
-                $max += $pad;
-                $min -= $pad;
-            }
-            $py = function (float $v) use ($flat, $min, $max, $top, $bottom) {
-                if ($flat) {
-                    return (int) ($top + ($bottom - $top) * 0.45);
-                }
-                return (int) ($bottom - ($v - $min) / ($max - $min) * ($bottom - $top));
-            };
-            $pts = $sr['points'];
-            imagesetthickness($im, 4);
-            for ($i = 0; $i < count($pts) - 1; $i++) {
-                imageline($im, (int) $px($pts[$i]['xi']), $py($pts[$i]['value']), (int) $px($pts[$i + 1]['xi']), $py($pts[$i + 1]['value']), $col);
-            }
-            imagesetthickness($im, 1);
-            foreach ([$pts[0], $pts[count($pts) - 1]] as $pt) {
-                $cx = (int) $px($pt['xi']);
-                $cy = $py($pt['value']);
-                imagefilledellipse($im, $cx, $cy, 20, 20, $col);
-                imagefilledellipse($im, $cx, $cy, 10, 10, $white);
-            }
-        }
-        $this->text($im, 21, $x + 20, $bottom + 32, $muted, 'regular', $chart['first_label']);
-        $this->text($im, 21, $x + $w - 20, $bottom + 32, $muted, 'regular', $chart['last_label'], 'right');
+        return count($areas) * $rowH;
     }
 
     /** Alokasi warna GD dari string hex #rrggbb. */

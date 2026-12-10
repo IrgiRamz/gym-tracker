@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\Client;
 use App\Models\Equipment;
 use App\Models\ExerciseMedia;
+use App\Models\Schedule;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Throwable;
@@ -688,6 +689,95 @@ class AiWorkoutService
             'Step Up' => ['Plate' => ['plate']],
             'Lunges' => ['Kettlebell' => ['kettlebell'], 'Barbell' => ['barbell']],
         ];
+    }
+
+    /**
+     * Progres beban PER BAGIAN OTOT untuk kartu progres: tiap area otot diwakili satu
+     * gerakan (paling sering tercatat) dengan beban terberat pertama vs terakhir,
+     * ditampilkan sebagai progress bar di kartu. Hanya area yang bebannya NAIK yang
+     * dikembalikan (kartu bersifat menyemangati), urut persen kenaikan terbesar,
+     * maks 5 area. 'best' adalah gerakan dengan kenaikan kg terbesar (dipakai kartu
+     * selesai paket). Cakupan: semua sesi selesai sampai sesi $current (inklusif),
+     * agar kartu sesi lama tetap akurat pada masanya.
+     */
+    public function progressByMuscle(Client $client, Schedule $current): array
+    {
+        $done = $client->schedules()->where('status', 'completed')
+            ->where(fn ($q) => $q->where('finished_at', '<', $current->finished_at)
+                ->orWhere(fn ($q2) => $q2->where('finished_at', $current->finished_at)->where('id', '<=', $current->id)))
+            ->orderBy('finished_at')->orderBy('id')->limit(60)->get();
+        if ($done->count() < 2) {
+            return ['areas' => [], 'best' => null];
+        }
+        $equipments = Equipment::where('is_available', true)->pluck('name')->all();
+        $lib = $this->buildLibrary($equipments, $client->gender === 'Wanita');
+
+        $series = [];
+        foreach ($done as $s) {
+            foreach ($s->normalizedPerformance() as $perf) {
+                $kg = (float) ($perf['kg'] ?? 0);
+                if ($kg <= 0) {
+                    continue;
+                }
+                $key = $this->exerciseKey($perf['name']);
+                if (! isset($series[$key])) {
+                    $series[$key] = [
+                        'name' => self::familyBaseFor($perf['name']) ?? $perf['name'],
+                        'area' => $this->muscleAreaFor($perf['name'], $s->program?->day_label ?? '', $lib),
+                        'points' => [],
+                    ];
+                }
+                // Satu titik per sesi: beban terberat sesi itu.
+                $lastIdx = count($series[$key]['points']) - 1;
+                if ($lastIdx >= 0 && $series[$key]['points'][$lastIdx][0] === $s->id) {
+                    $series[$key]['points'][$lastIdx][1] = max($series[$key]['points'][$lastIdx][1], $kg);
+                } else {
+                    $series[$key]['points'][] = [$s->id, $kg];
+                }
+            }
+        }
+
+        $gainers = [];
+        foreach ($series as $ex) {
+            $pts = $ex['points'];
+            if (count($pts) < 2) {
+                continue;
+            }
+            $first = $pts[0][1];
+            $last = $pts[count($pts) - 1][1];
+            if ($first <= 0 || $last <= $first) {
+                continue;
+            }
+            $gainers[] = [
+                'name' => $ex['name'], 'area' => $ex['area'],
+                'first' => $first, 'last' => $last,
+                'delta' => $last - $first,
+                'pct' => ($last - $first) / $first * 100,
+                'n' => count($pts),
+            ];
+        }
+        if (! $gainers) {
+            return ['areas' => [], 'best' => null];
+        }
+
+        $byDelta = $gainers;
+        usort($byDelta, fn ($a, $b) => [$b['delta'], $b['pct']] <=> [$a['delta'], $a['pct']]);
+        $best = $byDelta[0];
+
+        $areas = [];
+        foreach (collect($gainers)->where('area', '!=', 'Seluruh Tubuh')->groupBy('area') as $area => $list) {
+            $candidates = $list->all();
+            usort($candidates, fn ($a, $b) => [$b['n'], $b['delta'], $b['last']] <=> [$a['n'], $a['delta'], $a['last']]);
+            $rep = $candidates[0];
+            $areas[] = [
+                'area' => $area, 'exercise' => $rep['name'],
+                'first' => $rep['first'], 'last' => $rep['last'],
+                'delta' => $rep['delta'], 'pct' => $rep['pct'],
+            ];
+        }
+        usort($areas, fn ($a, $b) => $b['pct'] <=> $a['pct']);
+
+        return ['areas' => array_slice($areas, 0, 5), 'best' => $best];
     }
 
     /**
