@@ -1056,6 +1056,11 @@ class AiWorkoutService
         if ($base && isset($map[ExerciseMedia::keyFor($base)])) {
             return $map[ExerciseMedia::keyFor($base)];
         }
+        // Pola "X dengan Y" / "X with Y" di luar keluarga variasi (mis. "Deadlift Sumo
+        // dengan Kettlebell", "Glute Bridge dengan Barbell"): pakai detail X-nya.
+        if (preg_match('/^(.+?) (?:dengan|with) .+$/', $key, $m) && isset($map[$m[1]])) {
+            return $map[$m[1]];
+        }
         if ($this->muscleLibCache === null) {
             $equipments = Equipment::where('is_available', true)->pluck('name')->all();
             $this->muscleLibCache = $this->buildLibrary($equipments, false);
