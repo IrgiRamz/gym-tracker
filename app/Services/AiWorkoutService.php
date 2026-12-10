@@ -693,8 +693,8 @@ class AiWorkoutService
 
     /**
      * Progres beban PER BAGIAN OTOT untuk kartu progres: tiap area otot diwakili satu
-     * gerakan (paling sering tercatat) dengan beban terberat pertama vs terakhir,
-     * ditampilkan sebagai progress bar di kartu. Hanya area yang bebannya NAIK yang
+     * gerakan (paling sering tercatat) dan digambar sebagai satu garis grafik beban
+     * terberatnya dari sesi ke sesi. Hanya area yang bebannya NAIK yang
      * dikembalikan (kartu bersifat menyemangati), urut persen kenaikan terbesar,
      * maks 5 area. 'best' adalah gerakan dengan kenaikan kg terbesar (dipakai kartu
      * selesai paket). Cakupan: semua sesi selesai sampai sesi $current (inklusif),
@@ -707,13 +707,13 @@ class AiWorkoutService
                 ->orWhere(fn ($q2) => $q2->where('finished_at', $current->finished_at)->where('id', '<=', $current->id)))
             ->orderBy('finished_at')->orderBy('id')->limit(60)->get();
         if ($done->count() < 2) {
-            return ['areas' => [], 'best' => null];
+            return ['areas' => [], 'best' => null, 'axis' => 0, 'first_label' => '', 'last_label' => ''];
         }
         $equipments = Equipment::where('is_available', true)->pluck('name')->all();
         $lib = $this->buildLibrary($equipments, $client->gender === 'Wanita');
 
         $series = [];
-        foreach ($done as $s) {
+        foreach ($done as $xi => $s) {
             foreach ($s->normalizedPerformance() as $perf) {
                 $kg = (float) ($perf['kg'] ?? 0);
                 if ($kg <= 0) {
@@ -727,12 +727,12 @@ class AiWorkoutService
                         'points' => [],
                     ];
                 }
-                // Satu titik per sesi: beban terberat sesi itu.
+                // Satu titik per sesi: beban terberat sesi itu (xi = urutan sesi selesai).
                 $lastIdx = count($series[$key]['points']) - 1;
-                if ($lastIdx >= 0 && $series[$key]['points'][$lastIdx][0] === $s->id) {
-                    $series[$key]['points'][$lastIdx][1] = max($series[$key]['points'][$lastIdx][1], $kg);
+                if ($lastIdx >= 0 && $series[$key]['points'][$lastIdx]['xi'] === $xi) {
+                    $series[$key]['points'][$lastIdx]['value'] = max($series[$key]['points'][$lastIdx]['value'], $kg);
                 } else {
-                    $series[$key]['points'][] = [$s->id, $kg];
+                    $series[$key]['points'][] = ['xi' => $xi, 'value' => $kg];
                 }
             }
         }
@@ -743,8 +743,8 @@ class AiWorkoutService
             if (count($pts) < 2) {
                 continue;
             }
-            $first = $pts[0][1];
-            $last = $pts[count($pts) - 1][1];
+            $first = $pts[0]['value'];
+            $last = $pts[count($pts) - 1]['value'];
             if ($first <= 0 || $last <= $first) {
                 continue;
             }
@@ -753,11 +753,13 @@ class AiWorkoutService
                 'first' => $first, 'last' => $last,
                 'delta' => $last - $first,
                 'pct' => ($last - $first) / $first * 100,
-                'n' => count($pts),
+                'n' => count($pts), 'points' => $pts,
             ];
         }
         if (! $gainers) {
-            return ['areas' => [], 'best' => null];
+            return ['areas' => [], 'best' => null, 'axis' => count($done),
+                'first_label' => $done->first()->scheduled_date->translatedFormat('d M'),
+                'last_label' => $done->last()->scheduled_date->translatedFormat('d M')];
         }
 
         $byDelta = $gainers;
@@ -773,11 +775,15 @@ class AiWorkoutService
                 'area' => $area, 'exercise' => $rep['name'],
                 'first' => $rep['first'], 'last' => $rep['last'],
                 'delta' => $rep['delta'], 'pct' => $rep['pct'],
+                'points' => $rep['points'],
             ];
         }
         usort($areas, fn ($a, $b) => $b['pct'] <=> $a['pct']);
 
-        return ['areas' => array_slice($areas, 0, 5), 'best' => $best];
+        return ['areas' => array_slice($areas, 0, 5), 'best' => $best,
+            'axis' => count($done),
+            'first_label' => $done->first()->scheduled_date->translatedFormat('d M'),
+            'last_label' => $done->last()->scheduled_date->translatedFormat('d M')];
     }
 
     /**
