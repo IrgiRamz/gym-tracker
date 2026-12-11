@@ -177,3 +177,9 @@ UI (dropdown klien, dibangun JS dari `CLIENTS` = `{id, name, remaining, booked, 
 ## 8. PWA & SPA (perilaku, ringkas)
 
 Lihat `00-PROJECT-OVERVIEW.md` §6 dan `03-AI-AGENT-RULES.md`. File: `public/manifest.json` (standalone, theme `#ec4899`, background `#fdf2f8`), `public/sw.js`, `public/offline.html`, `public/images/*`, `public/js/app.js`.
+
+
+## Stiker khusus akhir paket (2026-12-11)
+
+- Nama klien di kartu kelulusan kini di dalam pil kotak aksen senada pil indikator progres; tulisan "Selamat!" huruf sambung Allura.
+- Stiker transparan di halaman kelulusan adalah versi **khusus akhir paket** (`?akhir=1` pada endpoint transparan): subjudul "PAKET LATIHAN SELESAI", statistik total sesi + total menit + kenaikan terbaik, baris pencapaian terbaik; gaya daftar berisi kenaikan per bagian otot. Stiker kartu progres sesi tetap versi per sesi.

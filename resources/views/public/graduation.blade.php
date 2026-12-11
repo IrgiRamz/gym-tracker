@@ -54,32 +54,32 @@
     <a class="btn ghost" href="{{ route('progress.graduation.image', ['token' => $s->share_token, 'varian' => $variant]) }}" target="_blank" rel="noopener">Buka Gambar Ukuran Penuh</a>
     <a class="btn ghost" href="{{ route('progress.show', $s->share_token) }}">Lihat Kartu Progres Sesi Terakhir</a>
     <div class="ios-hint">Pengguna iPhone: bila unduhan tidak mulai, tahan gambar kartunya lalu pilih <b>Simpan ke Foto</b>.</div>
-<div class="overlay-title">Tempel di Foto Gym Kamu 📸</div>
-    <div class="overlay-sub">Geser buat milih <b>gaya stiker transparan</b> ala Strava, pilih warna teksnya, lalu unduh &amp; tempel di atas foto kamu sehabis latihan buat diposting.</div>
+<div class="overlay-title">Stiker Khusus Selesai Paket 🎓</div>
+    <div class="overlay-sub">Ini stiker transparan ala Strava <b>khusus akhir paket</b>: isinya total sesi, total latihan, dan pencapaian terbaikmu. Geser buat milih gaya, pilih warna teksnya, lalu unduh &amp; tempel di atas foto kamu buat diposting.</div>
     <div class="ov-wrap">
         <button type="button" class="ov-nav" id="ovPrev" aria-label="Gaya sebelumnya">‹</button>
         <div class="ov-strip" id="ovStrip">
-            <button type="button" class="ov-item active" data-gaya="klasik"><span class="ov-thumb"><img src="{{ route('progress.overlay', ['token' => $s->share_token, 'gaya' => 'klasik', 'warna' => 'putih']) }}" alt="Gaya Klasik"></span><span class="ov-name">Klasik</span></button>
-            <button type="button" class="ov-item" data-gaya="besar"><span class="ov-thumb"><img src="{{ route('progress.overlay', ['token' => $s->share_token, 'gaya' => 'besar', 'warna' => 'putih']) }}" alt="Gaya Statistik Besar"></span><span class="ov-name">Statistik Besar</span></button>
-            <button type="button" class="ov-item" data-gaya="strip"><span class="ov-thumb"><img src="{{ route('progress.overlay', ['token' => $s->share_token, 'gaya' => 'strip', 'warna' => 'putih']) }}" alt="Gaya Strip Ringkas"></span><span class="ov-name">Strip Ringkas</span></button>
-            <button type="button" class="ov-item" data-gaya="daftar"><span class="ov-thumb"><img src="{{ route('progress.overlay', ['token' => $s->share_token, 'gaya' => 'daftar', 'warna' => 'putih']) }}" alt="Gaya Daftar Gerakan"></span><span class="ov-name">Daftar Gerakan</span></button>
-            <button type="button" class="ov-item" data-gaya="story"><span class="ov-thumb"><img src="{{ route('progress.overlay', ['token' => $s->share_token, 'gaya' => 'story', 'warna' => 'putih']) }}" alt="Gaya Vertikal"></span><span class="ov-name">Vertikal</span></button>
+            <button type="button" class="ov-item active" data-gaya="klasik"><span class="ov-thumb"><img src="{{ route('progress.overlay', ['token' => $s->share_token, 'gaya' => 'klasik', 'warna' => 'putih', 'akhir' => 1]) }}" alt="Gaya Klasik"></span><span class="ov-name">Klasik</span></button>
+            <button type="button" class="ov-item" data-gaya="besar"><span class="ov-thumb"><img src="{{ route('progress.overlay', ['token' => $s->share_token, 'gaya' => 'besar', 'warna' => 'putih', 'akhir' => 1]) }}" alt="Gaya Statistik Besar"></span><span class="ov-name">Statistik Besar</span></button>
+            <button type="button" class="ov-item" data-gaya="strip"><span class="ov-thumb"><img src="{{ route('progress.overlay', ['token' => $s->share_token, 'gaya' => 'strip', 'warna' => 'putih', 'akhir' => 1]) }}" alt="Gaya Strip Ringkas"></span><span class="ov-name">Strip Ringkas</span></button>
+            <button type="button" class="ov-item" data-gaya="daftar"><span class="ov-thumb"><img src="{{ route('progress.overlay', ['token' => $s->share_token, 'gaya' => 'daftar', 'warna' => 'putih', 'akhir' => 1]) }}" alt="Gaya Daftar Gerakan"></span><span class="ov-name">Daftar Gerakan</span></button>
+            <button type="button" class="ov-item" data-gaya="story"><span class="ov-thumb"><img src="{{ route('progress.overlay', ['token' => $s->share_token, 'gaya' => 'story', 'warna' => 'putih', 'akhir' => 1]) }}" alt="Gaya Vertikal"></span><span class="ov-name">Vertikal</span></button>
         </div>
         <button type="button" class="ov-nav" id="ovNext" aria-label="Gaya berikutnya">›</button>
     </div>
-    <div class="overlay-preview"><img id="ovPreview" src="{{ route('progress.overlay', ['token' => $s->share_token, 'gaya' => 'klasik', 'warna' => 'putih']) }}" alt="Pratinjau PNG transparan"></div>
+    <div class="overlay-preview"><img id="ovPreview" src="{{ route('progress.overlay', ['token' => $s->share_token, 'gaya' => 'klasik', 'warna' => 'putih', 'akhir' => 1]) }}" alt="Pratinjau PNG transparan"></div>
     <div class="ovariants">
         <button type="button" class="active" data-warna="putih">Putih</button>
         <button type="button" data-warna="ink">Gelap</button>
         <button type="button" data-warna="aksen">Aksen</button>
     </div>
-    <a class="btn" id="ovDownload" href="{{ route('progress.overlay', ['token' => $s->share_token, 'gaya' => 'klasik', 'warna' => 'putih']) }}" download="Transparan-{{ \Illuminate\Support\Str::slug($client->name) }}-klasik-putih.png">Unduh Gambar</a>
+    <a class="btn" id="ovDownload" href="{{ route('progress.overlay', ['token' => $s->share_token, 'gaya' => 'klasik', 'warna' => 'putih', 'akhir' => 1]) }}" download="Selesai-Paket-{{ \Illuminate\Support\Str::slug($client->name) }}-klasik-putih.png">Unduh Gambar</a>
     <div class="ios-hint">Cara pakai: buka foto gym kamu, tambahkan PNG ini sebagai stiker dari galeri (di Instagram Story: stiker &gt; foto), lalu atur posisi &amp; ukurannya bebas.</div>
     <script>
         const OV_BASE = "{{ route('progress.overlay', ['token' => $s->share_token]) }}";
         const OV_SLUG = "{{ \Illuminate\Support\Str::slug($client->name) }}";
         let ovGaya = 'klasik', ovWarna = 'putih';
-        function ovUrl(g, w) { return OV_BASE + '?gaya=' + g + '&warna=' + w; }
+        function ovUrl(g, w) { return OV_BASE + '?gaya=' + g + '&warna=' + w + '&akhir=1'; }
         function ovRender() {
             const lightBg = ovWarna === 'ink' ? 'linear-gradient(135deg, #f8fafc, #cbd5e1)' : '';
             document.querySelector('.overlay-preview').style.background = lightBg;
@@ -91,7 +91,7 @@
             document.getElementById('ovPreview').src = ovUrl(ovGaya, ovWarna);
             const dl = document.getElementById('ovDownload');
             dl.href = ovUrl(ovGaya, ovWarna);
-            dl.setAttribute('download', 'Transparan-' + OV_SLUG + '-' + ovGaya + '-' + ovWarna + '.png');
+            dl.setAttribute('download', 'Selesai-Paket-' + OV_SLUG + '-' + ovGaya + '-' + ovWarna + '.png');
         }
         document.querySelectorAll('.ov-item').forEach(it => it.addEventListener('click', () => {
             ovGaya = it.dataset.gaya;

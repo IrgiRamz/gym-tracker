@@ -326,10 +326,16 @@ class CardImageService
         // karena font script memang dirancang untuk itu.
         $this->text($im, 118, $x, 372, $accent, 'script', 'Selamat!');
         $y = 372;
-        foreach (array_slice($this->wrap($client->name, 'xbold', 56, $cw), 0, 2) as $line) {
-            $y += 76;
-            $this->text($im, 56, $x, $y, $ink, 'xbold', $line);
+        // Nama klien di dalam pil kotak aksen, senada pil indikator progres di bawah.
+        $nameSize = 42;
+        while ($nameSize > 26 && $this->textWidth($nameSize, 'xbold', $client->name) > $cw - 120) {
+            $nameSize -= 2;
         }
+        $namePillW = (int) min($cw, $this->textWidth($nameSize, 'xbold', $client->name) + 96);
+        $namePillX = (int) ((self::W - $namePillW) / 2);
+        $this->rrect($im, $namePillX, $y + 30, $namePillX + $namePillW, $y + 108, 39, $accent);
+        $this->text($im, $nameSize, self::W / 2, $y + 69 + $nameSize * 0.36, $white, 'xbold', $client->name, 'center');
+        $y += 108;
         $y += 44;
         $pesan = "Kamu telah menyelesaikan {$totalSessions} sesi latihan bersama Coach Neil dan berhasil melampaui progresmu sebelumnya. Coach Neil sangat bangga padamu!";
         foreach ($this->wrap($pesan, 'regular', 30, $cw) as $line) {
@@ -498,15 +504,40 @@ class CardImageService
      * aksen (pink/navy sesuai gender). Semua teks ber-bayangan halus agar tetap
      * terbaca di atas foto apa pun.
      */
-    public function overlayPng(Schedule $schedule, string $warna = 'putih', int $sessionNo = 1, int $sessionTotal = 1, string $gaya = 'klasik'): string
+    public function overlayPng(Schedule $schedule, string $warna = 'putih', int $sessionNo = 1, int $sessionTotal = 1, string $gaya = 'klasik', bool $akhir = false): string
     {
         return match ($gaya) {
-            'besar' => $this->overlayBesar($schedule, $warna, $sessionNo, $sessionTotal),
-            'strip' => $this->overlayStrip($schedule, $warna, $sessionNo, $sessionTotal),
-            'daftar' => $this->overlayDaftar($schedule, $warna, $sessionNo, $sessionTotal),
-            'story' => $this->overlayStory($schedule, $warna, $sessionNo, $sessionTotal),
-            default => $this->overlayKlasik($schedule, $warna, $sessionNo, $sessionTotal),
+            'besar' => $this->overlayBesar($schedule, $warna, $sessionNo, $sessionTotal, $akhir),
+            'strip' => $this->overlayStrip($schedule, $warna, $sessionNo, $sessionTotal, $akhir),
+            'daftar' => $this->overlayDaftar($schedule, $warna, $sessionNo, $sessionTotal, $akhir),
+            'story' => $this->overlayStory($schedule, $warna, $sessionNo, $sessionTotal, $akhir),
+            default => $this->overlayKlasik($schedule, $warna, $sessionNo, $sessionTotal, $akhir),
         };
+    }
+
+    /** Total perjalanan sampai sesi ini untuk stiker khusus akhir paket. */
+    private function overlayTotals(Schedule $schedule): array
+    {
+        $done = $schedule->client->schedules()->where('status', 'completed')
+            ->where(fn ($q) => $q->where('finished_at', '<', $schedule->finished_at)
+                ->orWhere(fn ($q2) => $q2->where('finished_at', $schedule->finished_at)->where('id', '<=', $schedule->id)))
+            ->orderBy('finished_at')->orderBy('id')->limit(60)->get();
+        $progress = app(AiWorkoutService::class)->progressByMuscle($schedule->client, $schedule);
+
+        return [
+            'sessions' => max(1, $done->count()),
+            'minutes' => (int) $done->sum('duration_minutes'),
+            'gainer' => $progress['best'],
+            'areas' => $progress['areas'],
+        ];
+    }
+
+    /** Baris pencapaian terbaik untuk stiker akhir paket. */
+    private function overlayBestLine(?array $gainer): string
+    {
+        return $gainer
+            ? $gainer['name'] . ' ' . $this->fmt($gainer['first']) . ' \u{2192} ' . $this->fmt($gainer['last']) . ' kg'
+            : 'Indikator progres: penuh';
     }
 
     private function hexParts(string $hex): array
@@ -581,7 +612,7 @@ class CardImageService
     }
 
     /** Gaya KLASIK (1080x720): kepala, nama + program, 3 statistik sebaris, beban terberat. */
-    private function overlayKlasik(Schedule $schedule, string $warna, int $sessionNo, int $sessionTotal): string
+    private function overlayKlasik(Schedule $schedule, string $warna, int $sessionNo, int $sessionTotal, bool $akhir = false): string
     {
         $client = $schedule->client;
         $W = 1080;
@@ -593,15 +624,24 @@ class CardImageService
         $this->overlayHeader($im, $t, $col, $schedule, $W, $x);
 
         $t(54, $x, 208, 'xbold', $this->fit($client->name, 'xbold', 54, $cw));
-        $program = $schedule->program?->day_label ?? 'Latihan Bersama PT';
-        $t(29, $x, 262, 'semibold', $this->fit($program, 'semibold', 29, $cw));
-
         $perf = $schedule->normalizedPerformance();
-        $stats = [
-            [($schedule->duration_minutes ?? 0) . ' Menit', 'DURASI'],
-            [$sessionNo . '/' . $sessionTotal, 'SESI KE'],
-            [count($perf) . '', 'GERAKAN'],
-        ];
+        if ($akhir) {
+            $tot = $this->overlayTotals($schedule);
+            $t(29, $x, 262, 'semibold', 'PAKET LATIHAN SELESAI');
+            $stats = [
+                [$tot['sessions'] . '', 'TOTAL SESI'],
+                [$tot['minutes'] . ' Menit', 'TOTAL LATIHAN'],
+                [$tot['gainer'] ? '+' . $this->fmt($tot['gainer']['delta']) . ' kg' : count($perf) . '', $tot['gainer'] ? 'KENAIKAN TERBAIK' : 'GERAKAN'],
+            ];
+        } else {
+            $program = $schedule->program?->day_label ?? 'Latihan Bersama PT';
+            $t(29, $x, 262, 'semibold', $this->fit($program, 'semibold', 29, $cw));
+            $stats = [
+                [($schedule->duration_minutes ?? 0) . ' Menit', 'DURASI'],
+                [$sessionNo . '/' . $sessionTotal, 'SESI KE'],
+                [count($perf) . '', 'GERAKAN'],
+            ];
+        }
         $bw3 = intdiv($cw - 40, 3);
         foreach ($stats as $i => [$val, $lab]) {
             $bx = $x + $i * ($bw3 + 20);
@@ -614,7 +654,10 @@ class CardImageService
         }
 
         $top = $this->overlayTopLoad($schedule);
-        if ($top) {
+        if ($akhir) {
+            $t(25, $x, 560, 'semibold', 'PENCAPAIAN TERBAIK');
+            $t(40, $x, 618, 'xbold', $this->fit($this->overlayBestLine($tot['gainer']), 'xbold', 40, $cw));
+        } elseif ($top) {
             $t(25, $x, 560, 'semibold', 'BEBAN TERBERAT HARI INI');
             $t(40, $x, 618, 'xbold', $this->fit($top['name'] . ' ' . $this->fmt((float) $top['kg']) . ' kg', 'xbold', 40, $cw));
         } else {
@@ -625,7 +668,7 @@ class CardImageService
     }
 
     /** Gaya STATISTIK BESAR (1080x1080): durasi raksasa di tengah, statistik lain di bawahnya. */
-    private function overlayBesar(Schedule $schedule, string $warna, int $sessionNo, int $sessionTotal): string
+    private function overlayBesar(Schedule $schedule, string $warna, int $sessionNo, int $sessionTotal, bool $akhir = false): string
     {
         $client = $schedule->client;
         $W = 1080;
@@ -637,27 +680,34 @@ class CardImageService
         $this->overlayHeader($im, $t, $col, $schedule, $W, $x);
 
         $t(48, $x, 216, 'xbold', $this->fit($client->name, 'xbold', 48, $cw));
-        $program = $schedule->program?->day_label ?? 'Latihan Bersama PT';
+        $tot = $akhir ? $this->overlayTotals($schedule) : null;
+        $program = $akhir ? 'PAKET LATIHAN SELESAI' : ($schedule->program?->day_label ?? 'Latihan Bersama PT');
         $t(28, $x, 268, 'semibold', $this->fit($program, 'semibold', 28, $cw));
 
-        $dur = ($schedule->duration_minutes ?? 0) . ' Menit';
+        $dur = $akhir ? $tot['sessions'] . ' Sesi' : ($schedule->duration_minutes ?? 0) . ' Menit';
         $size = 190;
         while ($size > 60 && $this->textWidth($size, 'xbold', $dur) > $cw) {
             $size -= 6;
         }
         $t($size, $W / 2, 590, 'xbold', $dur, 'center');
-        $t(24, $W / 2, 652, 'semibold', 'DURASI LATIHAN', 'center');
+        $t(24, $W / 2, 652, 'semibold', $akhir ? 'TOTAL SESI SELESAI' : 'DURASI LATIHAN', 'center');
 
         $perf = $schedule->normalizedPerformance();
         $half = intdiv($cw, 2);
-        foreach ([[$sessionNo . '/' . $sessionTotal, 'SESI KE'], [count($perf) . '', 'GERAKAN']] as $i => [$v, $l]) {
+        $pair = $akhir
+            ? [[$tot['minutes'] . ' Menit', 'TOTAL LATIHAN'], [$tot['gainer'] ? '+' . $this->fmt($tot['gainer']['delta']) . ' kg' : count($perf) . '', $tot['gainer'] ? 'KENAIKAN TERBAIK' : 'GERAKAN']]
+            : [[$sessionNo . '/' . $sessionTotal, 'SESI KE'], [count($perf) . '', 'GERAKAN']];
+        foreach ($pair as $i => [$v, $l]) {
             $cx = $x + $half * $i + $half / 2;
             $t(64, $cx, 812, 'xbold', $v, 'center');
             $t(22, $cx, 860, 'semibold', $l, 'center');
         }
 
         $top = $this->overlayTopLoad($schedule);
-        if ($top) {
+        if ($akhir) {
+            $t(22, $W / 2, 962, 'semibold', 'PENCAPAIAN TERBAIK', 'center');
+            $t(46, $W / 2, 1026, 'xbold', $this->fit($this->overlayBestLine($tot['gainer']), 'xbold', 46, $cw), 'center');
+        } elseif ($top) {
             $t(22, $W / 2, 962, 'semibold', 'BEBAN TERBERAT HARI INI', 'center');
             $t(46, $W / 2, 1026, 'xbold', $this->fit($top['name'] . ' ' . $this->fmt((float) $top['kg']) . ' kg', 'xbold', 46, $cw), 'center');
         }
@@ -665,7 +715,7 @@ class CardImageService
     }
 
     /** Gaya STRIP RINGKAS (1080x360): satu strip lebar untuk pojok foto. */
-    private function overlayStrip(Schedule $schedule, string $warna, int $sessionNo, int $sessionTotal): string
+    private function overlayStrip(Schedule $schedule, string $warna, int $sessionNo, int $sessionTotal, bool $akhir = false): string
     {
         $client = $schedule->client;
         $W = 1080;
@@ -681,7 +731,10 @@ class CardImageService
         imagefilledrectangle($im, $x, 102, $W - $x, 106, $col);
 
         $perf = $schedule->normalizedPerformance();
-        $line2 = $client->name . ' • ' . ($schedule->duration_minutes ?? 0) . ' Menit • ' . count($perf) . ' Gerakan • Sesi ' . $sessionNo . '/' . $sessionTotal;
+        $tot = $akhir ? $this->overlayTotals($schedule) : null;
+        $line2 = $akhir
+            ? $client->name . ' • ' . $tot['sessions'] . ' Sesi • ' . $tot['minutes'] . ' Menit • Paket Selesai'
+            : $client->name . ' • ' . ($schedule->duration_minutes ?? 0) . ' Menit • ' . count($perf) . ' Gerakan • Sesi ' . $sessionNo . '/' . $sessionTotal;
         $size = 44;
         while ($size > 24 && $this->textWidth($size, 'xbold', $line2) > $cw) {
             $size -= 2;
@@ -689,20 +742,33 @@ class CardImageService
         $t($size, $W / 2, 208, 'xbold', $line2, 'center');
 
         $top = $this->overlayTopLoad($schedule);
-        $line3 = $top
-            ? 'Beban terberat: ' . $top['name'] . ' ' . $this->fmt((float) $top['kg']) . ' kg'
-            : 'Sesi selesai bersama Coach Neil';
+        $line3 = $akhir
+            ? 'Pencapaian terbaik: ' . $this->overlayBestLine($tot['gainer'])
+            : ($top
+                ? 'Beban terberat: ' . $top['name'] . ' ' . $this->fmt((float) $top['kg']) . ' kg'
+                : 'Sesi selesai bersama Coach Neil');
         $t(33, $W / 2, 292, 'semibold', $this->fit($line3, 'semibold', 33, $cw), 'center');
         return $this->pngOut($im);
     }
 
     /** Gaya DAFTAR GERAKAN (1080 x dinamis): semua gerakan hari itu + beban terberatnya, ala struk. */
-    private function overlayDaftar(Schedule $schedule, string $warna, int $sessionNo, int $sessionTotal): string
+    private function overlayDaftar(Schedule $schedule, string $warna, int $sessionNo, int $sessionTotal, bool $akhir = false): string
     {
         $client = $schedule->client;
         $perf = $schedule->normalizedPerformance();
-        $rows = array_slice($perf, 0, 8);
-        $extra = count($perf) - count($rows);
+        $tot = $akhir ? $this->overlayTotals($schedule) : null;
+        if ($akhir && $tot['areas']) {
+            // Daftar akhir paket: kenaikan per bagian otot.
+            $rows = array_map(fn ($a) => [
+                'name' => $a['area'] . ' \u00b7 ' . $a['exercise'],
+                'kg' => 0,
+                'sets_label' => $this->fmt($a['first']) . ' \u{2192} ' . $this->fmt($a['last']) . ' kg',
+            ], array_slice($tot['areas'], 0, 5));
+            $extra = 0;
+        } else {
+            $rows = array_slice($perf, 0, 8);
+            $extra = count($perf) - count($rows);
+        }
         $rowH = 86;
         $rowsY = 336;
         $totalRows = count($rows) + ($extra > 0 ? 1 : 0);
@@ -715,7 +781,7 @@ class CardImageService
         $this->overlayHeader($im, $t, $col, $schedule, $W, $x);
 
         $t(50, $x, 208, 'xbold', $this->fit($client->name, 'xbold', 50, $cw));
-        $program = $schedule->program?->day_label ?? 'Latihan Bersama PT';
+        $program = $akhir ? 'PAKET LATIHAN SELESAI \u00b7 KENAIKAN PER OTOT' : ($schedule->program?->day_label ?? 'Latihan Bersama PT');
         $t(28, $x, 260, 'semibold', $this->fit($program, 'semibold', 28, $cw));
 
         $y = $rowsY;
@@ -732,13 +798,15 @@ class CardImageService
             $t(30, $x, $y + 42, 'regular', '+' . $extra . ' gerakan lainnya');
             $y += $rowH;
         }
-        $foot = 'Total ' . count($perf) . ' gerakan • ' . ($schedule->duration_minutes ?? 0) . ' menit • Sesi ' . $sessionNo . '/' . $sessionTotal;
+        $foot = $akhir
+            ? 'Total ' . $tot['sessions'] . ' sesi • ' . $tot['minutes'] . ' menit bersama Coach Neil'
+            : 'Total ' . count($perf) . ' gerakan • ' . ($schedule->duration_minutes ?? 0) . ' menit • Sesi ' . $sessionNo . '/' . $sessionTotal;
         $t(28, $W / 2, $y + 66, 'semibold', $foot, 'center');
         return $this->pngOut($im);
     }
 
     /** Gaya VERTIKAL (1080x1350): statistik menumpuk ke bawah, pas untuk Story. */
-    private function overlayStory(Schedule $schedule, string $warna, int $sessionNo, int $sessionTotal): string
+    private function overlayStory(Schedule $schedule, string $warna, int $sessionNo, int $sessionTotal, bool $akhir = false): string
     {
         $client = $schedule->client;
         $W = 1080;
@@ -750,11 +818,16 @@ class CardImageService
         $this->overlayHeader($im, $t, $col, $schedule, $W, $x);
 
         $t(58, $x, 232, 'xbold', $this->fit($client->name, 'xbold', 58, $cw));
-        $program = $schedule->program?->day_label ?? 'Latihan Bersama PT';
+        $tot = $akhir ? $this->overlayTotals($schedule) : null;
+        $program = $akhir ? 'PAKET LATIHAN SELESAI' : ($schedule->program?->day_label ?? 'Latihan Bersama PT');
         $t(30, $x, 290, 'semibold', $this->fit($program, 'semibold', 30, $cw));
 
         $perf = $schedule->normalizedPerformance();
-        $stats = [
+        $stats = $akhir ? [
+            [$tot['sessions'] . ' Sesi', 'TOTAL SESI'],
+            [$tot['minutes'] . ' Menit', 'TOTAL LATIHAN'],
+            [$tot['gainer'] ? '+' . $this->fmt($tot['gainer']['delta']) . ' kg' : count($perf) . '', $tot['gainer'] ? 'KENAIKAN TERBAIK' : 'GERAKAN'],
+        ] : [
             [($schedule->duration_minutes ?? 0) . ' Menit', 'DURASI'],
             [$sessionNo . '/' . $sessionTotal, 'SESI KE'],
             [count($perf) . '', 'GERAKAN'],
@@ -766,7 +839,10 @@ class CardImageService
         }
 
         $top = $this->overlayTopLoad($schedule);
-        if ($top) {
+        if ($akhir) {
+            $t(22, $W / 2, 1170, 'semibold', 'PENCAPAIAN TERBAIK', 'center');
+            $t(46, $W / 2, 1236, 'xbold', $this->fit($this->overlayBestLine($tot['gainer']), 'xbold', 46, $cw), 'center');
+        } elseif ($top) {
             $t(22, $W / 2, 1170, 'semibold', 'BEBAN TERBERAT HARI INI', 'center');
             $t(46, $W / 2, 1236, 'xbold', $this->fit($top['name'] . ' ' . $this->fmt((float) $top['kg']) . ' kg', 'xbold', 46, $cw), 'center');
         } else {

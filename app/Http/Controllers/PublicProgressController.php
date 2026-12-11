@@ -88,8 +88,10 @@ class PublicProgressController extends Controller
         if (! in_array($gaya, ['klasik', 'besar', 'strip', 'daftar', 'story'], true)) {
             $gaya = 'klasik';
         }
-        $png = $cards->overlayPng($schedule, $warna, $sessionNo, $sessionTotal, $gaya);
-        $name = 'Transparan-' . Str::slug($schedule->client->name) . '-' . $gaya . '-' . $warna . '.png';
+        // akhir=1: stiker khusus selesai paket (total sesi/menit + pencapaian terbaik).
+        $akhir = $request->query('akhir') === '1';
+        $png = $cards->overlayPng($schedule, $warna, $sessionNo, $sessionTotal, $gaya, $akhir);
+        $name = ($akhir ? 'Selesai-Paket-' : 'Transparan-') . Str::slug($schedule->client->name) . '-' . $gaya . '-' . $warna . '.png';
 
         return response($png, 200, [
             'Content-Type' => 'image/png',
