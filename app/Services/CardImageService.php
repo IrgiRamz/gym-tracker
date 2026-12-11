@@ -787,7 +787,7 @@ class CardImageService
         $y = $rowsY;
         foreach ($rows as $i => $p) {
             $val = ($p['kg'] ?? 0) > 0 ? $this->fmt((float) $p['kg']) . ' kg' : ($p['sets_label'] ?? 'Selesai');
-            $t(34, $x, $y + 42, 'semibold', $this->fit($p['name'], 'semibold', 34, 600));
+            $t(34, $x, $y + 42, 'semibold', $this->fit($p['name'], 'semibold', 34, 660));
             $t(34, $W - $x, $y + 42, 'xbold', $this->fit($val, 'xbold', 34, 300), 'right');
             if ($i < count($rows) - 1 || $extra > 0) {
                 imagefilledrectangle($im, $x, $y + $rowH - 10, $W - $x, $y + $rowH - 8, $line);
