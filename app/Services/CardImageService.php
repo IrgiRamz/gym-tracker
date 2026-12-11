@@ -377,7 +377,7 @@ class CardImageService
         $y += 58;
         if ($gainer) {
             $this->text($im, 28, $x, $y, $ink, 'semibold',
-                $this->fit("Pencapaian terbaik: {$gainer['name']} {$this->fmt($gainer['first'])} \u{2192} {$this->fmt($gainer['last'])} kg", 'semibold', 28, $cw));
+                $this->fit("Pencapaian terbaik: {$gainer['name']} {$this->fmt($gainer['first'])} → {$this->fmt($gainer['last'])} kg", 'semibold', 28, $cw));
             $y += 44;
         }
         $this->text($im, 25, $x, $y, $muted, 'regular',
@@ -536,7 +536,7 @@ class CardImageService
     private function overlayBestLine(?array $gainer): string
     {
         return $gainer
-            ? $gainer['name'] . ' ' . $this->fmt($gainer['first']) . ' \u{2192} ' . $this->fmt($gainer['last']) . ' kg'
+            ? $gainer['name'] . ' ' . $this->fmt($gainer['first']) . ' → ' . $this->fmt($gainer['last']) . ' kg'
             : 'Indikator progres: penuh';
     }
 
@@ -760,9 +760,9 @@ class CardImageService
         if ($akhir && $tot['areas']) {
             // Daftar akhir paket: kenaikan per bagian otot.
             $rows = array_map(fn ($a) => [
-                'name' => $a['area'] . ' \u00b7 ' . $a['exercise'],
+                'name' => $a['area'] . ' · ' . $a['exercise'],
                 'kg' => 0,
-                'sets_label' => $this->fmt($a['first']) . ' \u{2192} ' . $this->fmt($a['last']) . ' kg',
+                'sets_label' => $this->fmt($a['first']) . ' → ' . $this->fmt($a['last']) . ' kg',
             ], array_slice($tot['areas'], 0, 5));
             $extra = 0;
         } else {
@@ -781,7 +781,7 @@ class CardImageService
         $this->overlayHeader($im, $t, $col, $schedule, $W, $x);
 
         $t(50, $x, 208, 'xbold', $this->fit($client->name, 'xbold', 50, $cw));
-        $program = $akhir ? 'PAKET LATIHAN SELESAI \u00b7 KENAIKAN PER OTOT' : ($schedule->program?->day_label ?? 'Latihan Bersama PT');
+        $program = $akhir ? 'PAKET LATIHAN SELESAI · KENAIKAN PER OTOT' : ($schedule->program?->day_label ?? 'Latihan Bersama PT');
         $t(28, $x, 260, 'semibold', $this->fit($program, 'semibold', 28, $cw));
 
         $y = $rowsY;
