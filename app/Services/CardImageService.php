@@ -760,7 +760,7 @@ class CardImageService
         if ($akhir && $tot['areas']) {
             // Daftar akhir paket: kenaikan per bagian otot.
             $rows = array_map(fn ($a) => [
-                'name' => $a['area'] . ' · ' . $a['exercise'],
+                'name' => preg_replace('/\s*\(.*\)$/', '', $a['area']) . ' · ' . $a['exercise'],
                 'kg' => 0,
                 'sets_label' => $this->fmt($a['first']) . ' → ' . $this->fmt($a['last']) . ' kg',
             ], array_slice($tot['areas'], 0, 5));
