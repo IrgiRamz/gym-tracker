@@ -46,6 +46,7 @@ class CardImageService
             'semibold' => is_file("$dir/PlusJakartaSans-SemiBold.ttf") ? "$dir/PlusJakartaSans-SemiBold.ttf" : "$dejavu/DejaVuSans-Bold.ttf",
             'bold' => is_file("$dir/PlusJakartaSans-Bold.ttf") ? "$dir/PlusJakartaSans-Bold.ttf" : "$dejavu/DejaVuSans-Bold.ttf",
             'xbold' => is_file("$dir/PlusJakartaSans-ExtraBold.ttf") ? "$dir/PlusJakartaSans-ExtraBold.ttf" : "$dejavu/DejaVuSans-Bold.ttf",
+            'script' => is_file("$dir/GreatVibes-Regular.ttf") ? "$dir/GreatVibes-Regular.ttf" : "$dejavu/DejaVuSans-Bold.ttf",
         ];
     }
 
@@ -321,11 +322,13 @@ class CardImageService
 
         // ===== Ucapan =====
         $this->text($im, 23, $x, 252, $muted, 'semibold', 'PAKET LATIHAN SELESAI');
-        $this->text($im, 92, $x, 366, $ink, 'xbold', 'SELAMAT!');
-        $y = 366;
+        // Tulisan selamat huruf sambung (script) agar terasa perayaan; huruf besar-kecil
+        // karena font script memang dirancang untuk itu.
+        $this->text($im, 118, $x, 372, $accent, 'script', 'Selamat!');
+        $y = 372;
         foreach (array_slice($this->wrap($client->name, 'xbold', 56, $cw), 0, 2) as $line) {
             $y += 76;
-            $this->text($im, 56, $x, $y, $accent, 'xbold', $line);
+            $this->text($im, 56, $x, $y, $ink, 'xbold', $line);
         }
         $y += 44;
         $pesan = "Kamu telah menyelesaikan {$totalSessions} sesi latihan bersama Coach Neil dan berhasil melampaui progresmu sebelumnya. Coach Neil sangat bangga padamu!";
