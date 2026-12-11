@@ -665,7 +665,7 @@ class CardImageService
         }
 
         // Statistik pencapaian (tanpa kotak agar foto tetap terlihat)
-        $y += 56;
+        $y += 40;
         $stats = [
             [$tot['sessions'] . '', 'TOTAL SESI'],
             [$tot['minutes'] . ' Menit', 'TOTAL LATIHAN'],
@@ -681,7 +681,7 @@ class CardImageService
             $t($size, $bx + $bw3 / 2, $y + 56, 'xbold', $val, 'center');
             $t(21, $bx + $bw3 / 2, $y + 98, 'semibold', $lab, 'center');
         }
-        $y += 140;
+        $y += 126;
 
         if ($gainer) {
             $y += 44;
@@ -752,7 +752,7 @@ class CardImageService
                     : 'Konsistensimu menyelesaikan paket ini adalah pencapaian tersendiri. Terus lanjutkan!';
                 $ucapanLines = $this->wrap($ucapan, 'semibold', 27, $cw);
                 $base = $y + 14;
-                $avail = self::FOOTER_Y - 36 - $base;
+                $avail = self::FOOTER_Y - 12 - $base;
                 while (count($rows) > 3 && 122 + count($rows) * 46 + 18 + count($ucapanLines) * 38 > $avail) {
                     array_pop($rows);
                 }
