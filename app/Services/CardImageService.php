@@ -511,6 +511,7 @@ class CardImageService
             'strip' => $this->overlayStrip($schedule, $warna, $sessionNo, $sessionTotal, $akhir),
             'daftar' => $this->overlayDaftar($schedule, $warna, $sessionNo, $sessionTotal, $akhir),
             'story' => $this->overlayStory($schedule, $warna, $sessionNo, $sessionTotal, $akhir),
+            'penuh' => $this->overlayPenuh($schedule, $warna),
             default => $this->overlayKlasik($schedule, $warna, $sessionNo, $sessionTotal, $akhir),
         };
     }
@@ -609,6 +610,181 @@ class CardImageService
         $png = ob_get_clean();
         imagedestroy($im);
         return $png;
+    }
+
+    /**
+     * Gaya KARTU PENUH (1080x1920): seluruh kartu selamat versi stiker transparan,
+     * khusus akhir paket. Teks mengikuti pilihan warna, elemen aksen tetap aksen.
+     */
+    private function overlayPenuh(Schedule $schedule, string $warna): string
+    {
+        $client = $schedule->client;
+        $male = $client->gender === 'Pria';
+        $W = self::W;
+        $H = self::H;
+        $x = self::M;
+        $cw = $W - 2 * $x;
+        [$im, $col, $shadow] = $this->overlayBase($W, $H, $warna, $male);
+        $t = $this->overlayText($im, $col, $shadow);
+        $accent = $this->rgb($im, $male ? '#2563eb' : '#db2777');
+        $white = imagecolorallocate($im, 255, 255, 255);
+        $green = $this->rgb($im, '#22c55e');
+        $tot = $this->overlayTotals($schedule);
+        $gainer = $tot['gainer'];
+
+        // Kepala brand
+        $bw = $t(36, $x, 118, 'xbold', 'GYM TRACKER');
+        $this->text($im, 36, $x + $bw + 14, 118, $accent, 'semibold', 'by Neil');
+        $t(26, $W - $x, 118, 'regular', $schedule->scheduled_date->translatedFormat('d F Y'), 'right');
+        imagefilledrectangle($im, $x, 146, $W - $x, 153, $accent);
+
+        // Ucapan + nama dalam pil
+        $t(23, $x, 252, 'semibold', 'PAKET LATIHAN SELESAI');
+        $this->text($im, 118, $x, 372, $accent, 'script', 'Selamat!');
+        $y = 372;
+        $nameSize = 42;
+        while ($nameSize > 26 && $this->textWidth($nameSize, 'xbold', $client->name) > $cw - 120) {
+            $nameSize -= 2;
+        }
+        $namePillW = (int) min($cw, $this->textWidth($nameSize, 'xbold', $client->name) + 96);
+        $namePillX = (int) (($W - $namePillW) / 2);
+        $this->rrect($im, $namePillX, $y + 30, $namePillX + $namePillW, $y + 108, 39, $accent);
+        $this->text($im, $nameSize, $W / 2, $y + 69 + $nameSize * 0.36, $white, 'xbold', $client->name, 'center');
+        $y += 108;
+
+        $y += 44;
+        $pesan = "Kamu telah menyelesaikan {$tot['sessions']} sesi latihan bersama Coach Neil dan berhasil melampaui progresmu sebelumnya. Coach Neil sangat bangga padamu!";
+        foreach ($this->wrap($pesan, 'regular', 30, $cw) as $line) {
+            $y += 47;
+            $t(30, $x, $y, 'regular', $line);
+        }
+        $y += 10;
+        foreach ($this->wrap('Terus pertahankan semangat dan konsistensinya ya. Perjalanan sehatmu baru saja dimulai.', 'regular', 30, $cw) as $line) {
+            $y += 47;
+            $t(30, $x, $y, 'regular', $line);
+        }
+
+        // Statistik pencapaian (tanpa kotak agar foto tetap terlihat)
+        $y += 56;
+        $stats = [
+            [$tot['sessions'] . '', 'TOTAL SESI'],
+            [$tot['minutes'] . ' Menit', 'TOTAL LATIHAN'],
+            [$gainer ? '+' . $this->fmt($gainer['delta']) . ' kg' : $tot['sessions'] . ' Sesi', $gainer ? 'KENAIKAN TERBAIK' : 'SELESAI'],
+        ];
+        $bw3 = intdiv($cw - 40, 3);
+        foreach ($stats as $i => [$val, $lab]) {
+            $bx = $x + $i * ($bw3 + 20);
+            $size = 52;
+            while ($size > 30 && $this->textWidth($size, 'xbold', $val) > $bw3 - 8) {
+                $size -= 2;
+            }
+            $t($size, $bx + $bw3 / 2, $y + 56, 'xbold', $val, 'center');
+            $t(21, $bx + $bw3 / 2, $y + 98, 'semibold', $lab, 'center');
+        }
+        $y += 140;
+
+        if ($gainer) {
+            $y += 44;
+            $t(28, $x, $y, 'semibold', $this->fit('Pencapaian terbaik: ' . $this->overlayBestLine($gainer), 'semibold', 28, $cw));
+        }
+        $done = $client->schedules()->where('status', 'completed')
+            ->where(fn ($q) => $q->where('finished_at', '<', $schedule->finished_at)
+                ->orWhere(fn ($q2) => $q2->where('finished_at', $schedule->finished_at)->where('id', '<=', $schedule->id)))
+            ->orderBy('finished_at')->orderBy('id')->limit(60)->get();
+        $firstDate = $done->first()?->scheduled_date ?? $schedule->scheduled_date;
+        $y += 44;
+        $t(25, $x, $y, 'regular', 'Perjalananmu: ' . $firstDate->translatedFormat('d M Y') . ' sampai ' . $schedule->scheduled_date->translatedFormat('d M Y'));
+        $y += 30;
+
+        // Pil indikator penuh
+        $pillTxt = 'INDIKATOR PROGRES: PENUH';
+        $pillW = (int) $this->textWidth(24, 'bold', $pillTxt) + 64;
+        $pillX = (int) (($W - $pillW) / 2);
+        $this->rrect($im, $pillX, $y + 26, $pillX + $pillW, $y + 82, 28, $accent);
+        $this->text($im, 24, $W / 2, $y + 65, $white, 'bold', $pillTxt, 'center');
+        $y += 82;
+
+        // Transformasi tubuh + ucapan
+        $measures = $client->measurements()
+            ->where('measured_at', '<=', $schedule->scheduled_date->toDateString())->get();
+        if ($measures->count() >= 2) {
+            $firstM = $measures->first();
+            $lastM = $measures->last();
+            $goalNaik = str_contains(strtolower((string) $client->goal), 'naik massa');
+            $defs = [
+                ['Berat Badan', 'weight_kg', 'kg', $goalNaik ? 1 : -1],
+                ['Lemak Tubuh', 'fat_percent', '%', -1],
+                ['Lemak Visceral', 'visceral_fat', '', -1],
+                ['Otot Rangka', 'muscle_whole', '%', 1],
+                ['Lingkar Perut', 'waist_cm', 'cm', -1],
+            ];
+            $rows = [];
+            foreach ($defs as [$label, $field, $unit, $goodDir]) {
+                if ($firstM->$field === null || $lastM->$field === null) {
+                    continue;
+                }
+                $delta = (float) $lastM->$field - (float) $firstM->$field;
+                $rows[] = ['label' => $label, 'field' => $field, 'unit' => $unit,
+                    'from' => (float) $firstM->$field, 'to' => (float) $lastM->$field,
+                    'delta' => $delta, 'improved' => $delta * $goodDir > 0.001];
+            }
+            if ($rows) {
+                $praise = [];
+                $byField = collect($rows)->keyBy('field');
+                if (($byField['fat_percent']['improved'] ?? false)) {
+                    $praise[] = 'body fat kamu turun';
+                }
+                if (($byField['muscle_whole']['improved'] ?? false)) {
+                    $praise[] = 'otot kamu naik';
+                }
+                if (($byField['waist_cm']['improved'] ?? false)) {
+                    $praise[] = 'lingkar perut menyusut';
+                }
+                if (($byField['weight_kg']['improved'] ?? false)) {
+                    $praise[] = $goalNaik ? 'berat badanmu naik sehat' : 'berat badanmu turun';
+                }
+                if (($byField['visceral_fat']['improved'] ?? false)) {
+                    $praise[] = 'lemak visceral berkurang';
+                }
+                $praise = array_slice($praise, 0, 3);
+                $ucapan = $praise
+                    ? ucfirst(count($praise) > 1 ? implode(', ', array_slice($praise, 0, -1)) . ' dan ' . end($praise) : $praise[0]) . '. Kerja kerasmu terbayar!'
+                    : 'Konsistensimu menyelesaikan paket ini adalah pencapaian tersendiri. Terus lanjutkan!';
+                $ucapanLines = $this->wrap($ucapan, 'semibold', 27, $cw);
+                $base = $y + 14;
+                $avail = self::FOOTER_Y - 36 - $base;
+                while (count($rows) > 3 && 122 + count($rows) * 46 + 18 + count($ucapanLines) * 38 > $avail) {
+                    array_pop($rows);
+                }
+                if (122 + count($rows) * 46 + 18 + count($ucapanLines) * 38 > $avail) {
+                    $ucapanLines = [];
+                }
+                if (122 + count($rows) * 46 <= $avail) {
+                    $t(23, $x, $base + 52, 'semibold', 'TRANSFORMASI TUBUH');
+                    $t(30, $x, $base + 100, 'bold', 'Pengukuran ' . $firstM->measured_at->translatedFormat('d M') . ' → ' . $lastM->measured_at->translatedFormat('d M Y'));
+                    $ry = $base + 122;
+                    foreach ($rows as $r) {
+                        $t(26, $x, $ry + 32, 'semibold', $r['label']);
+                        $t(26, $x + 400, $ry + 32, 'regular', $this->fmt($r['from']) . ' → ' . $this->fmt($r['to']) . ($r['unit'] !== '' ? ' ' . $r['unit'] : ''));
+                        $deltaTxt = abs($r['delta']) < 0.001 ? '(tetap)'
+                            : '(' . ($r['delta'] < 0 ? 'turun ' : 'naik ') . $this->fmt(abs($r['delta'])) . ($r['unit'] !== '' ? ' ' . $r['unit'] : '') . ')';
+                        $this->text($im, 26, $W - $x, $ry + 32, $r['improved'] ? $green : $col, 'bold', $deltaTxt, 'right');
+                        $ry += 46;
+                    }
+                    $ry += 18;
+                    foreach ($ucapanLines as $line) {
+                        $this->text($im, 27, $x, $ry + 30, $accent, 'semibold', $line);
+                        $ry += 38;
+                    }
+                }
+            }
+        }
+
+        // Footer
+        $t(28, $W / 2, self::FOOTER_Y + 66, 'bold', 'Personal Trainer: Coach Neil', 'center');
+        $t(24, $W / 2, self::FOOTER_Y + 108, 'regular', 'Gym Tracker by Neil', 'center');
+
+        return $this->pngOut($im);
     }
 
     /** Gaya KLASIK (1080x720): kepala, nama + program, 3 statistik sebaris, beban terberat. */

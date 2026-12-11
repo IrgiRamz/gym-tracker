@@ -183,3 +183,4 @@ Lihat `00-PROJECT-OVERVIEW.md` §6 dan `03-AI-AGENT-RULES.md`. File: `public/man
 
 - Nama klien di kartu kelulusan kini di dalam pil kotak aksen senada pil indikator progres; tulisan "Selamat!" huruf sambung Allura.
 - Stiker transparan di halaman kelulusan adalah versi **khusus akhir paket** (`?akhir=1` pada endpoint transparan): subjudul "PAKET LATIHAN SELESAI", statistik total sesi + total menit + kenaikan terbaik, baris pencapaian terbaik; gaya daftar berisi kenaikan per bagian otot. Stiker kartu progres sesi tetap versi per sesi.
+- Gaya stiker keenam **Kartu Penuh** (`gaya=penuh`, khusus halaman kelulusan): seluruh kartu selamat (Selamat script, pil nama, pesan, statistik, pil indikator, transformasi tubuh + ucapan, footer) sebagai PNG transparan 1080x1920; teks mengikuti pilihan warna, elemen aksen tetap aksen.

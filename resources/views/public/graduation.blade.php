@@ -60,6 +60,7 @@
         <button type="button" class="ov-nav" id="ovPrev" aria-label="Gaya sebelumnya">‹</button>
         <div class="ov-strip" id="ovStrip">
             <button type="button" class="ov-item active" data-gaya="klasik"><span class="ov-thumb"><img src="{{ route('progress.overlay', ['token' => $s->share_token, 'gaya' => 'klasik', 'warna' => 'putih', 'akhir' => 1]) }}" alt="Gaya Klasik"></span><span class="ov-name">Klasik</span></button>
+            <button type="button" class="ov-item" data-gaya="penuh"><span class="ov-thumb"><img src="{{ route('progress.overlay', ['token' => $s->share_token, 'gaya' => 'penuh', 'warna' => 'putih', 'akhir' => 1]) }}" alt="Gaya Kartu Penuh"></span><span class="ov-name">Kartu Penuh</span></button>
             <button type="button" class="ov-item" data-gaya="besar"><span class="ov-thumb"><img src="{{ route('progress.overlay', ['token' => $s->share_token, 'gaya' => 'besar', 'warna' => 'putih', 'akhir' => 1]) }}" alt="Gaya Statistik Besar"></span><span class="ov-name">Statistik Besar</span></button>
             <button type="button" class="ov-item" data-gaya="strip"><span class="ov-thumb"><img src="{{ route('progress.overlay', ['token' => $s->share_token, 'gaya' => 'strip', 'warna' => 'putih', 'akhir' => 1]) }}" alt="Gaya Strip Ringkas"></span><span class="ov-name">Strip Ringkas</span></button>
             <button type="button" class="ov-item" data-gaya="daftar"><span class="ov-thumb"><img src="{{ route('progress.overlay', ['token' => $s->share_token, 'gaya' => 'daftar', 'warna' => 'putih', 'akhir' => 1]) }}" alt="Gaya Daftar Gerakan"></span><span class="ov-name">Daftar Gerakan</span></button>
@@ -104,7 +105,7 @@
             ovWarna = b.dataset.warna;
             ovRender();
         }));
-        const OV_ORDER = ['klasik', 'besar', 'strip', 'daftar', 'story'];
+        const OV_ORDER = ['klasik', 'penuh', 'besar', 'strip', 'daftar', 'story'];
         function ovStep(dir) {
             let i = OV_ORDER.indexOf(ovGaya);
             i = (i + dir + OV_ORDER.length) % OV_ORDER.length;

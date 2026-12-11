@@ -85,7 +85,7 @@ class PublicProgressController extends Controller
             $warna = 'putih';
         }
         $gaya = (string) $request->query('gaya', 'klasik');
-        if (! in_array($gaya, ['klasik', 'besar', 'strip', 'daftar', 'story'], true)) {
+        if (! in_array($gaya, ['klasik', 'besar', 'strip', 'daftar', 'story', 'penuh'], true)) {
             $gaya = 'klasik';
         }
         // akhir=1: stiker khusus selesai paket (total sesi/menit + pencapaian terbaik).
