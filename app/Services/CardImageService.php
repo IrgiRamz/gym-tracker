@@ -46,7 +46,7 @@ class CardImageService
             'semibold' => is_file("$dir/PlusJakartaSans-SemiBold.ttf") ? "$dir/PlusJakartaSans-SemiBold.ttf" : "$dejavu/DejaVuSans-Bold.ttf",
             'bold' => is_file("$dir/PlusJakartaSans-Bold.ttf") ? "$dir/PlusJakartaSans-Bold.ttf" : "$dejavu/DejaVuSans-Bold.ttf",
             'xbold' => is_file("$dir/PlusJakartaSans-ExtraBold.ttf") ? "$dir/PlusJakartaSans-ExtraBold.ttf" : "$dejavu/DejaVuSans-Bold.ttf",
-            'script' => is_file("$dir/GreatVibes-Regular.ttf") ? "$dir/GreatVibes-Regular.ttf" : "$dejavu/DejaVuSans-Bold.ttf",
+            'script' => is_file("$dir/Allura-Regular.ttf") ? "$dir/Allura-Regular.ttf" : "$dejavu/DejaVuSans-Bold.ttf",
         ];
     }
 
