@@ -184,9 +184,14 @@ class CardImageService
 
         // ===== Pengukuran terakhir (dari form komposisi tubuh) =====
         if ($latest) {
+            // Tiga kotak utama: berat badan, lemak tubuh, lemak visceral
+            // (lingkar perut & otot rangka jadi cadangan bila visceral belum diukur).
             $mStats = [[$this->fmt((float) $latest->weight_kg) . ' kg', 'BERAT BADAN']];
             if ($latest->fat_percent !== null) {
                 $mStats[] = [$this->fmt((float) $latest->fat_percent) . '%', 'LEMAK TUBUH'];
+            }
+            if ($latest->visceral_fat !== null) {
+                $mStats[] = [$this->fmt((float) $latest->visceral_fat), 'LEMAK VISCERAL'];
             }
             if ($latest->waist_cm !== null) {
                 $mStats[] = [$this->fmt((float) $latest->waist_cm) . ' cm', 'LINGKAR PERUT'];
@@ -279,7 +284,6 @@ class CardImageService
         $firstDate = $done->first()?->scheduled_date ?? $schedule->scheduled_date;
 
         $progress = app(AiWorkoutService::class)->progressByMuscle($client, $schedule);
-        $bars = $progress['areas'];
         $gainer = $progress['best'];
         $weightDelta = null;
         if (! $gainer) {
@@ -378,40 +382,95 @@ class CardImageService
         $this->rrect($im, $pillX, $y + 26, $pillX + $pillW, $y + 82, 28, $accent);
         $this->text($im, 24, self::W / 2, $y + 65, $white, 'bold', $pillTxt, 'center');
 
-        // ===== Progres per otot (mengisi ruang tengah; hanya bila ada data & ruang cukup) =====
-        if ($bars) {
-            $shownAreas = array_slice($bars, 0, 4);
-            $base = $y + 82 + 14; // tepat di bawah pil indikator
-            $chartH = 184;
-            $need = 122 + $chartH + 18 + count($shownAreas) * 36 + 12;
-            if ($base + $need > self::FOOTER_Y - 36 && count($shownAreas) > 3) {
-                $shownAreas = array_slice($shownAreas, 0, 3); // legenda dipangkas ke 3 area teratas
-                $need = 122 + $chartH + 18 + count($shownAreas) * 36 + 12;
+        // ===== Transformasi tubuh: pengukuran awal -> akhir + ucapan (pengganti grafik
+        // di kartu ini; grafik kenaikan per otot hanya di kartu akhir sesi) =====
+        $measures = $client->measurements()
+            ->where('measured_at', '<=', $schedule->scheduled_date->toDateString())->get();
+        if ($measures->count() >= 2) {
+            $firstM = $measures->first();
+            $lastM = $measures->last();
+            $goalNaik = str_contains(strtolower((string) $client->goal), 'naik massa');
+            // [label, field, satuan, arah membaik: -1 turun bagus, +1 naik bagus]
+            $defs = [
+                ['Berat Badan', 'weight_kg', 'kg', $goalNaik ? 1 : -1],
+                ['Lemak Tubuh', 'fat_percent', '%', -1],
+                ['Lemak Visceral', 'visceral_fat', '', -1],
+                ['Otot Rangka', 'muscle_whole', '%', 1],
+                ['Lingkar Perut', 'waist_cm', 'cm', -1],
+            ];
+            $rows = [];
+            foreach ($defs as [$label, $field, $unit, $goodDir]) {
+                if ($firstM->$field === null || $lastM->$field === null) {
+                    continue;
+                }
+                $delta = (float) $lastM->$field - (float) $firstM->$field;
+                $rows[] = [
+                    'label' => $label, 'field' => $field, 'unit' => $unit,
+                    'from' => (float) $firstM->$field, 'to' => (float) $lastM->$field,
+                    'delta' => $delta, 'improved' => $delta * $goodDir > 0.001,
+                ];
             }
-            if ($base + $need <= self::FOOTER_Y - 36) {
-                $this->text($im, 23, $x, $base + 52, $muted, 'semibold', 'PROGRES PER OTOT');
-                $this->text($im, 30, $x, $base + 100, $ink, 'bold', 'Kenaikan per Bagian Otot');
-                $palette = $variant === 2
-                    ? [$pal['accent'], '#60a5fa', '#4ade80', '#fbbf24']
-                    : [$pal['accent'], '#2563eb', '#16a34a', '#d97706'];
-                $colors = array_map(fn ($hex) => $this->rgb($im, $hex), $palette);
-                $this->drawChartMulti($im, $x, $base + 122, $cw, $chartH,
-                    ['axis' => $progress['axis'], 'first_label' => $progress['first_label'],
-                     'last_label' => $progress['last_label'], 'series' => $shownAreas],
-                    $colors, $muted, $faint);
-                $ly = $base + 122 + $chartH + 18;
-                foreach ($shownAreas as $si => $a) {
-                    $col = $colors[$si % count($colors)];
-                    imagefilledellipse($im, $x + 10, $ly - 8, 18, 18, $col);
-                    $nameTxt = $this->fit($a['area'] . ' · ' . $a['exercise'], 'semibold', 24, 520);
-                    $nx = $x + 36;
-                    $this->text($im, 24, $nx, $ly, $ink, 'semibold', $nameTxt);
-                    $nx += $this->textWidth(24, 'semibold', $nameTxt) + 16;
-                    $valTxt = $this->fmt($a['first']) . ' → ' . $this->fmt($a['last']) . ' kg';
-                    $this->text($im, 24, $nx, $ly, $muted, 'regular', $valTxt);
-                    $nx += $this->textWidth(24, 'regular', $valTxt) + 14;
-                    $this->text($im, 24, $nx, $ly, $col, 'bold', '(+' . $this->fmt($a['delta']) . ')');
-                    $ly += 36;
+            if ($rows) {
+                // Ucapan otomatis dari yang benar-benar membaik (maks 3 hal).
+                $praise = [];
+                $byField = collect($rows)->keyBy('field');
+                if (($byField['fat_percent']['improved'] ?? false)) {
+                    $praise[] = 'body fat kamu turun';
+                }
+                if (($byField['muscle_whole']['improved'] ?? false)) {
+                    $praise[] = 'otot kamu naik';
+                }
+                if (($byField['waist_cm']['improved'] ?? false)) {
+                    $praise[] = 'lingkar perut menyusut';
+                }
+                if (($byField['weight_kg']['improved'] ?? false)) {
+                    $praise[] = $goalNaik ? 'berat badanmu naik sehat' : 'berat badanmu turun';
+                }
+                if (($byField['visceral_fat']['improved'] ?? false)) {
+                    $praise[] = 'lemak visceral berkurang';
+                }
+                $praise = array_slice($praise, 0, 3);
+                if ($praise) {
+                    $joined = count($praise) > 1
+                        ? implode(', ', array_slice($praise, 0, -1)) . ' dan ' . end($praise)
+                        : $praise[0];
+                    $ucapan = ucfirst($joined) . '. Kerja kerasmu terbayar!';
+                } else {
+                    $ucapan = 'Konsistensimu menyelesaikan paket ini adalah pencapaian tersendiri. Terus lanjutkan!';
+                }
+                $ucapanLines = $this->wrap($ucapan, 'semibold', 27, $cw);
+
+                $base = $y + 82 + 14; // tepat di bawah pil indikator
+                $avail = self::FOOTER_Y - 36 - $base;
+                while (count($rows) > 3 && 122 + count($rows) * 46 + 18 + count($ucapanLines) * 38 > $avail) {
+                    array_pop($rows);
+                }
+                if (122 + count($rows) * 46 + 18 + count($ucapanLines) * 38 > $avail) {
+                    $ucapanLines = [];
+                }
+                if (122 + count($rows) * 46 <= $avail) {
+                    $green = $this->rgb($im, $variant === 2 ? '#4ade80' : '#16a34a');
+                    $this->text($im, 23, $x, $base + 52, $muted, 'semibold', 'TRANSFORMASI TUBUH');
+                    $this->text($im, 30, $x, $base + 100, $ink, 'bold',
+                        'Pengukuran ' . $firstM->measured_at->translatedFormat('d M') . ' → ' . $lastM->measured_at->translatedFormat('d M Y'));
+                    $ry = $base + 122;
+                    foreach ($rows as $r) {
+                        $this->text($im, 26, $x, $ry + 32, $ink, 'semibold', $r['label']);
+                        $valTxt = $this->fmt($r['from']) . ' → ' . $this->fmt($r['to']) . ($r['unit'] !== '' ? ' ' . $r['unit'] : '');
+                        $this->text($im, 26, $x + 400, $ry + 32, $muted, 'regular', $valTxt);
+                        if (abs($r['delta']) < 0.001) {
+                            $deltaTxt = '(tetap)';
+                        } else {
+                            $deltaTxt = '(' . ($r['delta'] < 0 ? 'turun ' : 'naik ') . $this->fmt(abs($r['delta'])) . ($r['unit'] !== '' ? ' ' . $r['unit'] : '') . ')';
+                        }
+                        $this->text($im, 26, self::W - $x, $ry + 32, $r['improved'] ? $green : $muted, 'bold', $deltaTxt, 'right');
+                        $ry += 46;
+                    }
+                    $ry += 18;
+                    foreach ($ucapanLines as $line) {
+                        $this->text($im, 27, $x, $ry + 30, $accent, 'semibold', $line);
+                        $ry += 38;
+                    }
                 }
             }
         }
@@ -748,9 +807,30 @@ class CardImageService
                 return (int) ($bottom - ($v - $min) / ($max - $min) * ($bottom - $top));
             };
             $pts = $sr['points'];
+            // Kurva halus Catmull-Rom melewati semua titik data (bukan garis patah-patah);
+            // titik ujung digandakan agar kurva mulai dan berakhir tepat di data.
+            $pxPts = array_map(fn ($pt) => [(float) $px($pt['xi']), (float) $py($pt['value'])], $pts);
             imagesetthickness($im, 4);
-            for ($i = 0; $i < count($pts) - 1; $i++) {
-                imageline($im, (int) $px($pts[$i]['xi']), $py($pts[$i]['value']), (int) $px($pts[$i + 1]['xi']), $py($pts[$i + 1]['value']), $col);
+            if (count($pxPts) === 2) {
+                imageline($im, (int) $pxPts[0][0], (int) $pxPts[0][1], (int) $pxPts[1][0], (int) $pxPts[1][1], $col);
+            } else {
+                $ext = array_merge([$pxPts[0]], $pxPts, [$pxPts[count($pxPts) - 1]]);
+                for ($i = 1; $i < count($ext) - 2; $i++) {
+                    [$x0, $y0] = $ext[$i - 1];
+                    [$x1, $y1] = $ext[$i];
+                    [$x2, $y2] = $ext[$i + 1];
+                    [$x3, $y3] = $ext[$i + 2];
+                    $prev = [$x1, $y1];
+                    for ($t = 1; $t <= 16; $t++) {
+                        $u = $t / 16;
+                        $u2 = $u * $u;
+                        $u3 = $u2 * $u;
+                        $cx = 0.5 * ((2 * $x1) + (-$x0 + $x2) * $u + (2 * $x0 - 5 * $x1 + 4 * $x2 - $x3) * $u2 + (-$x0 + 3 * $x1 - 3 * $x2 + $x3) * $u3);
+                        $cy = 0.5 * ((2 * $y1) + (-$y0 + $y2) * $u + (2 * $y0 - 5 * $y1 + 4 * $y2 - $y3) * $u2 + (-$y0 + 3 * $y1 - 3 * $y2 + $y3) * $u3);
+                        imageline($im, (int) $prev[0], (int) $prev[1], (int) $cx, (int) $cy, $col);
+                        $prev = [$cx, $cy];
+                    }
+                }
             }
             imagesetthickness($im, 1);
             foreach ([$pts[0], $pts[count($pts) - 1]] as $pt) {
