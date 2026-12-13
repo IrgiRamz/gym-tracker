@@ -158,7 +158,7 @@ class AiWorkoutService
      */
     public function generate(array $client): array
     {
-        $equipments = Equipment::where('is_available', true)->pluck('name')->all();
+        $equipments = Equipment::availableNames();
         $freq = (int) $client['pt_frequency_per_week'];
 
         if (filled(config('services.gemini.key'))) {
@@ -342,7 +342,7 @@ class AiWorkoutService
             'Dada (Chest)' => [
                 $ex('Chest Press Machine', ['chest press', 'bench press'], '3 x 12', 15, 'Hembuskan napas saat mendorong, bahu turun.'),
                 $ex('Dumbbell Bench Press', 'bench', '3 x 12', 5, 'Siku sekitar 45 derajat dari badan.'),
-                $ex('Pec Deck', 'pec deck', '3 x 12', 15, 'Peras dada di tengah, jangan angkat bahu.'),
+                $ex('Pec Deck Fly', 'pec deck', '3 x 12', 15, 'Peras dada di tengah, jangan angkat bahu.'),
                 $ex('Incline Dumbbell Press', ['adjustable bench', 'bench'], '3 x 10', 5, 'Atur sandaran miring ke atas, dorong ke atas dada.'),
                 $ex('Cable Fly', 'cable', '3 x 12', 5, 'Siku sedikit ditekuk, peluk ke depan dada.'),
             ],
@@ -362,6 +362,7 @@ class AiWorkoutService
                 $ex('Triceps Pushdown', 'cable', '3 x 12', 10, 'Siku menempel badan, tekan sampai lurus.'),
                 $ex('Shoulder Press Machine', 'shoulder press', '3 x 12', 10, 'Jangan kunci siku di atas.'),
                 $ex('Triceps Extension', 'dumbbell', '3 x 12', 3, 'Siku menghadap ke depan.'),
+                $ex('Face Pull', ['rope', 'cable'], '3 x 12', 10, 'Tarik tali ke arah wajah, siku sejajar bahu, peras bahu belakang.'),
             ],
             'Perut & Pinggang' => [
                 $ex('Cable Crunch', 'cable', '3 x 15', 10, 'Tekuk dari perut, bukan dari tarikan lengan.'),
@@ -513,24 +514,62 @@ class AiWorkoutService
         if (! isset($exercises[$index])) {
             return [];
         }
-        $equipments = Equipment::where('is_available', true)->pluck('name')->all();
-        $lib = $this->buildLibrary($equipments, $client->gender === 'Wanita');
-        $area = $this->muscleAreaFor((string) ($exercises[$index]['name'] ?? ''), $dayLabel, $lib);
-
         $used = array_map(fn ($x) => $this->exerciseKey((string) ($x['name'] ?? '')), $exercises);
-        $out = array_values(array_filter(
-            $lib[$area] ?? [],
-            fn ($it) => ! in_array($this->exerciseKey($it['name']), $used, true)
-        ));
-        // Ganti ke gerakan berbasis waktu juga ditawarkan (pilihan manual pelatih),
-        // ditampilkan PALING ATAS agar langsung terlihat (mis. Plank di area abs).
+
+        return $this->sameMuscleAlternatives($client, (string) ($exercises[$index]['name'] ?? ''), $dayLabel, $used);
+    }
+
+    /**
+     * Alternatif pengganti yang SEOTOT dengan gerakan asal (revisi 12 Des 2026):
+     * kandidat diambil dari SEMUA area pustaka, lalu diurutkan dari yang otot
+     * detailnya paling mirip (mis. Bulgarian Split Squat -> Lunges, Step Up, Squat
+     * di urutan atas), bukan lagi hanya satu area. Gerakan satu area utama tetap
+     * ditawarkan walau kemiripan detailnya rendah. Gerakan berbasis waktu area
+     * utama tetap paling atas (pilihan manual pelatih, mis. Plank di area abs).
+     */
+    private function sameMuscleAlternatives(Client $client, string $name, string $dayLabel, array $excludeKeys): array
+    {
+        $equipments = Equipment::availableNames();
+        $lib = $this->buildLibrary($equipments, $client->gender === 'Wanita');
+        $area = $this->muscleAreaFor($name, $dayLabel, $lib);
+        $targetTokens = $this->muscleTokens($this->muscleFor($name, $dayLabel) ?? '');
+
+        $scored = [];
+        $seen = [];
+        $order = 0;
+        foreach ($lib as $libArea => $list) {
+            foreach ($list as $it) {
+                $key = $this->exerciseKey($it['name']);
+                if (in_array($key, $excludeKeys, true) || isset($seen[$key])) {
+                    continue;
+                }
+                $seen[$key] = true;
+                $tokens = $this->muscleTokens($this->muscleFor($it['name'], $libArea) ?? '');
+                $score = count(array_intersect($targetTokens, $tokens));
+                if ($score === 0 && $libArea !== $area) {
+                    continue;
+                }
+                $scored[] = ['score' => $score, 'sameArea' => $libArea === $area ? 1 : 0, 'order' => $order++, 'item' => $it];
+            }
+        }
+        usort($scored, fn ($a, $b) => [$b['score'], $b['sameArea'], $a['order']] <=> [$a['score'], $a['sameArea'], $b['order']]);
+        $out = array_map(fn ($r) => $r['item'], $scored);
+
         $timed = [];
         foreach ($this->timedForArea($area) as $entry) {
-            if (! in_array(ExerciseMedia::keyFor($entry['name']), $used, true)) {
+            if (! in_array(ExerciseMedia::keyFor($entry['name']), $excludeKeys, true)) {
                 $timed[] = $entry;
             }
         }
         return array_merge($timed, $out);
+    }
+
+    /** Kata kunci otot dari teks detail, untuk menilai kemiripan dua gerakan. */
+    private function muscleTokens(string $detail): array
+    {
+        $stop = ['dan', 'yang', 'bagian', 'dengan', 'untuk', 'lebih', 'dominan'];
+        $words = preg_split('/[^a-z]+/', strtolower($detail)) ?: [];
+        return array_values(array_unique(array_filter($words, fn ($w) => strlen($w) > 2 && ! in_array($w, $stop, true))));
     }
 
     /**
@@ -544,7 +583,7 @@ class AiWorkoutService
         if (! isset($exercises[$index]) || ! config('services.gemini.key')) {
             return null;
         }
-        $equipments = Equipment::where('is_available', true)->pluck('name')->all();
+        $equipments = Equipment::availableNames();
         if (! $equipments) {
             return null;
         }
@@ -638,7 +677,18 @@ class AiWorkoutService
             ],
             'Triceps Extension' => [
                 'triceps extension' => 'Dumbbell', 'dumbbell triceps extension' => 'Dumbbell',
-                'triceps pushdown' => 'Cable', 'cable triceps extension' => 'Cable',
+                'cable triceps extension' => 'Cable', 'overhead triceps extension' => 'Cable',
+                'barbell triceps extension' => 'Barbell',
+            ],
+            'Triceps Pushdown' => [
+                'triceps pushdown' => 'Rope', 'rope triceps pushdown' => 'Rope',
+                'straight bar triceps pushdown' => 'Bar Lurus', 'v bar triceps pushdown' => 'V-Bar',
+            ],
+            'Lat Pulldown' => [
+                'lat pulldown' => 'Grip Lebar', 'wide grip lat pulldown' => 'Grip Lebar',
+                'close grip lat pulldown' => 'Grip Sempit', 'neutral grip lat pulldown' => 'Neutral Grip',
+                'reverse grip lat pulldown' => 'Reverse Grip', 'underhand lat pulldown' => 'Reverse Grip',
+                'single arm lat pulldown' => 'Satu Tangan',
             ],
             'Lateral Raise' => [
                 'lateral raise' => 'Dumbbell', 'dumbbell lateral raise' => 'Dumbbell', 'cable lateral raise' => 'Cable',
@@ -647,7 +697,7 @@ class AiWorkoutService
                 'front raise' => 'Dumbbell', 'dumbbell front raise' => 'Dumbbell', 'cable front raise' => 'Cable',
             ],
             'Fly' => [
-                'fly' => 'Cable', 'cable fly' => 'Cable', 'pec deck' => 'Mesin', 'pec deck fly' => 'Mesin',
+                'fly' => 'Cable', 'cable fly' => 'Cable', 'pec deck' => 'Pec Deck', 'pec deck fly' => 'Pec Deck',
                 'dumbbell fly' => 'Dumbbell',
             ],
             'Crunch' => ['crunch' => 'Cable', 'cable crunch' => 'Cable'],
@@ -688,6 +738,9 @@ class AiWorkoutService
             'Kickback' => ['Dumbbell' => ['dumbbell']],
             'Step Up' => ['Plate' => ['plate']],
             'Lunges' => ['Kettlebell' => ['kettlebell'], 'Barbell' => ['barbell']],
+            'Triceps Extension' => ['Cable' => ['cable']],
+            'Triceps Pushdown' => ['Bar Lurus' => ['cable'], 'V-Bar' => ['cable']],
+            'Lat Pulldown' => ['Grip Sempit' => ['lat pulldown'], 'Neutral Grip' => ['lat pulldown'], 'Reverse Grip' => ['lat pulldown'], 'Satu Tangan' => ['cable']],
         ];
     }
 
@@ -709,7 +762,7 @@ class AiWorkoutService
         if ($done->count() < 2) {
             return ['areas' => [], 'best' => null, 'axis' => 0, 'first_label' => '', 'last_label' => ''];
         }
-        $equipments = Equipment::where('is_available', true)->pluck('name')->all();
+        $equipments = Equipment::availableNames();
         $lib = $this->buildLibrary($equipments, $client->gender === 'Wanita');
 
         $series = [];
@@ -971,6 +1024,7 @@ class AiWorkoutService
             'fly' => 'Dada luar (pektoral), bahu depan',
             'cable fly' => 'Dada luar (pektoral), bahu depan',
             'pec deck' => 'Dada luar (pektoral), bahu depan',
+            'pec deck fly' => 'Dada luar (pektoral), bahu depan',
             // Bahu: press = depan+tengah, lateral = samping, front = depan, reverse/face pull = belakang.
             'shoulder press' => 'Bahu depan & tengah (deltoid), trisep',
             'dumbbell shoulder press' => 'Bahu depan & tengah (deltoid), trisep',
@@ -981,6 +1035,9 @@ class AiWorkoutService
             'face pull' => 'Bahu belakang, punggung atas (trap), rotator cuff',
             // Punggung: pulldown = lebar/samping (lat), row = tengah (rhomboid/trap tengah).
             'lat pulldown' => 'Punggung lebar/samping (latissimus dorsi), bisep',
+            'close grip lat pulldown' => 'Punggung lebar/samping (latissimus dorsi), bisep, punggung tengah',
+            'neutral grip lat pulldown' => 'Punggung lebar/samping (latissimus dorsi), bisep',
+            'reverse grip lat pulldown' => 'Punggung lebar/samping (latissimus dorsi), bisep (lebih dominan)',
             'straight arm pulldown' => 'Punggung lebar/samping (latissimus dorsi)',
             'row' => 'Punggung tengah (rhomboid & trap tengah), punggung lebar (lat), bisep',
             'dumbbell row' => 'Punggung tengah (rhomboid & trap tengah), punggung lebar (lat), bisep',
@@ -1062,7 +1119,7 @@ class AiWorkoutService
             return $map[$m[1]];
         }
         if ($this->muscleLibCache === null) {
-            $equipments = Equipment::where('is_available', true)->pluck('name')->all();
+            $equipments = Equipment::availableNames();
             $this->muscleLibCache = $this->buildLibrary($equipments, false);
         }
         $area = $this->muscleAreaFor($name, $dayLabel, $this->muscleLibCache);
@@ -1077,6 +1134,60 @@ class AiWorkoutService
      * muscleDetails plus nama gerakan yang dikenal aplikasi (pustaka, media, program
      * aktif) yang diselesaikan lewat muscleFor agar gerakan hasil AI pun terisi.
      */
+    /**
+     * Keterangan setting bench untuk gerakan yang memakainya (revisi 12 Des 2026),
+     * mis. Incline Dumbbell Press sandaran miring 30-45 derajat. Null bila gerakan
+     * tidak memakai bench.
+     */
+    public static function benchAngleFor(string $name): ?string
+    {
+        $n = ExerciseMedia::keyFor($name);
+        if (str_contains($n, 'incline')) {
+            return 'Sandaran bench miring 30-45 derajat';
+        }
+        if (str_contains($n, 'decline')) {
+            return 'Sandaran bench miring turun 15-30 derajat';
+        }
+        if (str_contains($n, 'shoulder press')) {
+            return 'Sandaran bench tegak 75-90 derajat (variasi dumbbell)';
+        }
+        if (str_contains($n, 'bulgarian')) {
+            return 'Kaki belakang bertumpu di bench datar';
+        }
+        if (str_contains($n, 'step up')) {
+            return 'Bench/box setinggi lutut';
+        }
+        if (str_contains($n, 'hip thrust')) {
+            return 'Punggung atas bersandar di bench datar';
+        }
+        if (str_contains($n, 'bench press') || str_contains($n, 'chest press')) {
+            return 'Bench datar 0 derajat';
+        }
+        if (str_contains($n, 'fly') && ! str_contains($n, 'pec deck')) {
+            return 'Bench datar 0 derajat (boleh miring 15-30 derajat)';
+        }
+        return null;
+    }
+
+    /** Peta keyFor(nama gerakan) => keterangan bench, untuk tampilan sesi & program. */
+    public function benchMap(): array
+    {
+        $map = [];
+        foreach (ExerciseMedia::knownNames() as $name) {
+            $bench = self::benchAngleFor($name);
+            if ($bench !== null) {
+                $map[ExerciseMedia::keyFor($name)] = $bench;
+            }
+        }
+        foreach (['Shoulder Press', 'Chest Press', 'Incline Press', 'Fly', 'Bulgarian Split Squat', 'Step Up', 'Hip Thrust'] as $name) {
+            $bench = self::benchAngleFor($name);
+            if ($bench !== null) {
+                $map[ExerciseMedia::keyFor($name)] = $bench;
+            }
+        }
+        return $map;
+    }
+
     public function muscleMap(): array
     {
         $map = $this->muscleDetails();
@@ -1109,7 +1220,7 @@ class AiWorkoutService
      */
     public function alternativesForArea(Client $client, string $area, array $excludeNames = []): array
     {
-        $equipments = Equipment::where('is_available', true)->pluck('name')->all();
+        $equipments = Equipment::availableNames();
         $lib = $this->buildLibrary($equipments, $client->gender === 'Wanita');
         if (! isset($lib[$area])) {
             return [];
@@ -1137,11 +1248,12 @@ class AiWorkoutService
      */
     public function alternativesForName(Client $client, string $name, array $excludeNames = []): array
     {
-        $equipments = Equipment::where('is_available', true)->pluck('name')->all();
+        $equipments = Equipment::availableNames();
         $lib = $this->buildLibrary($equipments, $client->gender === 'Wanita');
         $area = $this->muscleAreaFor($name, '', $lib);
         $excludeNames[] = $name;
-        return [$area, $this->alternativesForArea($client, $area, $excludeNames)];
+        $excludeKeys = array_map(fn ($n) => $this->exerciseKey((string) $n), $excludeNames);
+        return [$area, $this->sameMuscleAlternatives($client, $name, '', $excludeKeys)];
     }
 
     /**
@@ -1154,7 +1266,7 @@ class AiWorkoutService
         if (! config('services.gemini.key')) {
             return null;
         }
-        $equipments = Equipment::where('is_available', true)->pluck('name')->all();
+        $equipments = Equipment::availableNames();
         if (! $equipments) {
             return null;
         }
@@ -1216,7 +1328,7 @@ class AiWorkoutService
         if ($timed) {
             return $timed;
         }
-        $equipments = Equipment::where('is_available', true)->pluck('name')->all();
+        $equipments = Equipment::availableNames();
         $eq = $this->matchedEquipment($e, $equipments);
         if ($eq === null) {
             return null;

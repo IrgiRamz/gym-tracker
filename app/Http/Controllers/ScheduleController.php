@@ -37,7 +37,7 @@ class ScheduleController extends Controller
             'exercises' => collect($s->program?->exercises_json ?? [])->map(function ($x) use ($lastEntries) {
                 // Seragamkan nama varian lama ke nama dasar + variasi alat (mis. program lama
                 // "Dumbbell Shoulder Press" tampil sebagai "Shoulder Press" + chip variasi).
-                $x = app(AiWorkoutService::class)->normalizeExercise($x, Equipment::where('is_available', true)->pluck('name')->all());
+                $x = app(AiWorkoutService::class)->normalizeExercise($x, Equipment::availableNames());
                 [$sets, $reps] = Schedule::parseSetsReps($x['sets_reps'] ?? '');
                 return $x + [
                     'default_sets' => $sets, 'default_reps' => $reps,

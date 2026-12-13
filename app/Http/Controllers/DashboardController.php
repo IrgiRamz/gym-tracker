@@ -24,7 +24,7 @@ class DashboardController extends Controller
             'programs' => $c->activePrograms->map(fn ($p) => ['id' => $p->id, 'label' => $p->day_label])->values(),
         ]);
 
-        return view('calendar', ['clients' => $clients, 'equipmentImages' => Equipment::imageMap(), 'exerciseMedia' => ExerciseMedia::mediaMap(), 'muscleMap' => app(AiWorkoutService::class)->muscleMap()]);
+        return view('calendar', ['clients' => $clients, 'equipmentImages' => Equipment::imageMap(), 'exerciseMedia' => ExerciseMedia::mediaMap(), 'muscleMap' => app(AiWorkoutService::class)->muscleMap(), 'benchMap' => app(AiWorkoutService::class)->benchMap()]);
     }
 
     public function waStatus(GowaWhatsappService $gowa)

@@ -23,10 +23,11 @@ class ClientController extends Controller
             'goals' => Client::GOALS,
             'focuses' => Client::FOCUSES,
             'activities' => array_keys(Client::ACTIVITIES),
-            'equipmentCount' => Equipment::where('is_available', true)->count(),
+            'equipmentCount' => Equipment::where('is_available', true)->where('is_hidden', false)->count(),
             'equipmentImages' => Equipment::imageMap(),
             'exerciseMedia' => ExerciseMedia::mediaMap(),
             'muscleMap' => app(AiWorkoutService::class)->muscleMap(),
+            'benchMap' => app(AiWorkoutService::class)->benchMap(),
         ]);
     }
 
@@ -312,7 +313,7 @@ class ClientController extends Controller
     /** Sematkan info otot yang dilatih tiap gerakan (baris "Melatih: ..." di modal pilih gerakan). */
     private function withMuscle(AiWorkoutService $ai, array $exercises, string $dayLabel = ''): array
     {
-        return array_map(fn ($x) => $x + ['muscle' => $ai->muscleFor((string) ($x['name'] ?? ''), $dayLabel)], $exercises);
+        return array_map(fn ($x) => $x + ['muscle' => $ai->muscleFor((string) ($x['name'] ?? ''), $dayLabel), 'bench' => AiWorkoutService::benchAngleFor((string) ($x['name'] ?? ''))], $exercises);
     }
 
     public function areaAlternatives(Request $request, AiWorkoutService $ai): JsonResponse

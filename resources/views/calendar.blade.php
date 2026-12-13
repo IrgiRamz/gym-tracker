@@ -197,6 +197,8 @@
     const EXERCISE_MEDIA = @json($exerciseMedia ?? []);
     const MUSCLE_MAP = @json($muscleMap ?? []);
     const muscleLine = name => MUSCLE_MAP[mvKey(name)] ? `<div class="small mb-2" style="color:var(--pink-dark)">🎯 Melatih: ${esc(MUSCLE_MAP[mvKey(name)])}</div>` : '';
+    const BENCH_MAP = @json($benchMap ?? []);
+    const benchLine = name => BENCH_MAP[mvKey(name)] ? `<div class="small mb-2 text-secondary">🪑 Bench: ${esc(BENCH_MAP[mvKey(name)])}</div>` : '';
     // Kunci pencocokan nama gerakan; wajib identik dengan ExerciseMedia::keyFor() di server.
     const mvKey = s => String(s ?? '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim().replace(/\s+/g, ' ');
     const MONTHS = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
@@ -383,7 +385,7 @@
                 ${(EXERCISE_MEDIA[mvKey(x.name)] || EQUIPMENT_IMAGES[x.equipment]) ? `<div class="position-absolute top-0 end-0 m-2 d-flex gap-1">${EXERCISE_MEDIA[mvKey(x.name)] ? `<button type="button" class="btn btn-soft btn-sm" title="Lihat contoh gerakan" data-mv-play="${esc(x.name)}"><i class="bi bi-play-circle"></i></button>` : ''}${EQUIPMENT_IMAGES[x.equipment] ? `<button type="button" class="btn btn-soft btn-sm" title="Lihat foto alat" data-eq-photo="${esc(x.equipment)}"><i class="bi bi-eye"></i></button>` : ''}</div>` : ''}
                 <div class="fw-bold">${esc(x.name)}${x.extra ? ' <span class="badge rounded-pill" style="background:var(--pink)">Tambahan</span>' : ''}</div>
                 <div class="small text-secondary mb-2 ex-target">Target ${esc(x.sets_reps)}${x.target_kg > 0 ? ' &middot; ' + esc(x.target_kg) + ' kg' : ''} &middot; ${esc(x.equipment)}</div>
-                ${muscleLine(x.name)}
+                ${muscleLine(x.name)}${benchLine(x.name)}
                 ${(x.variations && x.variations.length > 1) ? `<div class="d-flex flex-wrap align-items-center gap-1 mb-2"><span class="small text-secondary me-1">Variasi:</span>${x.variations.map(v => `<button type="button" class="btn btn-sm ${v.label === x.variation ? 'btn-pink' : 'btn-soft'}" data-var-pick="${esc(v.label)}">${esc(v.label)}</button>`).join('')}</div>` : ''}
                 ${x.last ? `<div class="small text-secondary mb-2"><i class="bi bi-clock-history"></i> Terakhir${x.last.via ? ` (${esc(x.last.via)})` : (x.last.variation ? ` (${esc(x.last.variation)})` : '')} ${esc(x.last.date_label)}${x.last.per_set ? ' (S = Set)' : ''}: ${esc(x.last.label)}</div>` : ''}
                 <div class="set-rows">
@@ -525,7 +527,7 @@
         html += alternatives.length ? alternatives.map(a => `
                 <button type="button" class="btn btn-soft w-100 text-start mb-2" data-swap-pick="${esc(a.name)}">
                     <span class="fw-bold d-block">${esc(a.name)}</span>
-                    <span class="small text-secondary">${esc(a.sets_reps)}${a.target_kg > 0 ? ' &middot; ' + esc(a.target_kg) + ' kg' : ''} &middot; ${esc(a.equipment)}</span>${a.muscle ? `<span class="small d-block" style="color:var(--pink-dark)">\u{1F3AF} Melatih: ${esc(a.muscle)}</span>` : ''}
+                    <span class="small text-secondary">${esc(a.sets_reps)}${a.target_kg > 0 ? ' &middot; ' + esc(a.target_kg) + ' kg' : ''} &middot; ${esc(a.equipment)}</span>${a.muscle ? `<span class="small d-block" style="color:var(--pink-dark)">\u{1F3AF} Melatih: ${esc(a.muscle)}</span>` : ''}${a.bench ? `<span class="small d-block text-secondary">🪑 Bench: ${esc(a.bench)}</span>` : ''}
                 </button>`).join('')
             : '<div class="text-center text-secondary py-3">Belum ada gerakan alternatif lain untuk otot ini dengan alat yang tersedia.</div>';
         html += `<div class="mt-3"><div data-swap-ai-list></div>
@@ -616,7 +618,7 @@
                 document.querySelector('#swapExerciseBody [data-swap-ai-list]').insertAdjacentHTML('afterbegin', `
                 <button type="button" class="btn btn-soft w-100 text-start mb-2" data-swap-pick-ai="${esc(a.name)}">
                     <span class="fw-bold d-block">${esc(a.name)} <span class="badge rounded-pill" style="background:var(--pink)">Baru dari AI</span></span>
-                    <span class="small text-secondary">${esc(a.sets_reps)}${a.target_kg > 0 ? ' &middot; ' + esc(a.target_kg) + ' kg' : ''} &middot; ${esc(a.equipment)}</span>${a.muscle ? `<span class="small d-block" style="color:var(--pink-dark)">\u{1F3AF} Melatih: ${esc(a.muscle)}</span>` : ''}
+                    <span class="small text-secondary">${esc(a.sets_reps)}${a.target_kg > 0 ? ' &middot; ' + esc(a.target_kg) + ' kg' : ''} &middot; ${esc(a.equipment)}</span>${a.muscle ? `<span class="small d-block" style="color:var(--pink-dark)">\u{1F3AF} Melatih: ${esc(a.muscle)}</span>` : ''}${a.bench ? `<span class="small d-block text-secondary">🪑 Bench: ${esc(a.bench)}</span>` : ''}
                 </button>`);
             } catch (err) { toast(err.message || 'AI belum bisa membuat gerakan baru.', 'danger'); }
             aiBtn.disabled = false; aiBtn.innerHTML = label;
@@ -693,7 +695,7 @@
                 </div>
                 <div class="fw-bold">${esc(x.name)}${x.timed ? ' <span class="badge rounded-pill" style="background:var(--pink)">Durasi</span>' : ''}</div>
                 <div class="small text-secondary">Target ${esc(x.sets_reps)}${x.target_kg > 0 ? ' &middot; ' + esc(x.target_kg) + ' kg' : ''} &middot; ${esc(x.equipment)}</div>
-                ${muscleLine(x.name)}
+                ${muscleLine(x.name)}${benchLine(x.name)}
                 ${(x.variations && x.variations.length > 1) ? `<div class="d-flex flex-wrap align-items-center gap-1 mt-1"><span class="small text-secondary me-1">Variasi:</span>${x.variations.map(v => `<button type="button" class="btn btn-sm ${v.label === x.variation ? 'btn-pink' : 'btn-soft'}" data-plan-var="${i}" data-var-label="${esc(v.label)}">${esc(v.label)}</button>`).join('')}</div>` : ''}
                 ${x.last ? `<div class="small text-secondary"><i class="bi bi-clock-history"></i> Terakhir${x.last.via ? ` (${esc(x.last.via)})` : (x.last.variation ? ` (${esc(x.last.variation)})` : '')} ${esc(x.last.date_label)}${x.last.per_set ? ' (S = Set)' : ''}: ${esc(x.last.label)}</div>` : ''}
                 ${x.tip ? `<div class="tip">💡 ${esc(x.tip)}</div>` : ''}
@@ -859,7 +861,7 @@
             let html = d.alternatives.length ? d.alternatives.map(a => `
                 <button type="button" class="btn btn-soft w-100 text-start mb-2" data-add-pick="${esc(a.name)}">
                     <span class="fw-bold d-block">${esc(a.name)}</span>
-                    <span class="small text-secondary">${esc(a.sets_reps)}${a.target_kg > 0 ? ' &middot; ' + esc(a.target_kg) + ' kg' : ''} &middot; ${esc(a.equipment)}</span>${a.muscle ? `<span class="small d-block" style="color:var(--pink-dark)">\u{1F3AF} Melatih: ${esc(a.muscle)}</span>` : ''}
+                    <span class="small text-secondary">${esc(a.sets_reps)}${a.target_kg > 0 ? ' &middot; ' + esc(a.target_kg) + ' kg' : ''} &middot; ${esc(a.equipment)}</span>${a.muscle ? `<span class="small d-block" style="color:var(--pink-dark)">\u{1F3AF} Melatih: ${esc(a.muscle)}</span>` : ''}${a.bench ? `<span class="small d-block text-secondary">🪑 Bench: ${esc(a.bench)}</span>` : ''}
                 </button>`).join('')
                 : '<div class="text-center text-secondary py-3">Semua gerakan pustaka untuk area ini sudah ada di sesi, atau alatnya belum tersedia.</div>';
             html += `<div class="mt-3"><div data-add-ai-list></div>
@@ -886,7 +888,7 @@
                 document.querySelector('#addExerciseBody [data-add-ai-list]').insertAdjacentHTML('afterbegin', `
                 <button type="button" class="btn btn-soft w-100 text-start mb-2" data-add-pick-ai="${esc(a.name)}">
                     <span class="fw-bold d-block">${esc(a.name)} <span class="badge rounded-pill" style="background:var(--pink)">Baru dari AI</span></span>
-                    <span class="small text-secondary">${esc(a.sets_reps)}${a.target_kg > 0 ? ' &middot; ' + esc(a.target_kg) + ' kg' : ''} &middot; ${esc(a.equipment)}</span>${a.muscle ? `<span class="small d-block" style="color:var(--pink-dark)">\u{1F3AF} Melatih: ${esc(a.muscle)}</span>` : ''}
+                    <span class="small text-secondary">${esc(a.sets_reps)}${a.target_kg > 0 ? ' &middot; ' + esc(a.target_kg) + ' kg' : ''} &middot; ${esc(a.equipment)}</span>${a.muscle ? `<span class="small d-block" style="color:var(--pink-dark)">\u{1F3AF} Melatih: ${esc(a.muscle)}</span>` : ''}${a.bench ? `<span class="small d-block text-secondary">🪑 Bench: ${esc(a.bench)}</span>` : ''}
                 </button>`);
             } catch (err) { toast(err.message || 'AI belum bisa membuat gerakan baru.', 'danger'); }
             aiBtn.disabled = false; aiBtn.innerHTML = label;

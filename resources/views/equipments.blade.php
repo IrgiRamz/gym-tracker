@@ -48,6 +48,9 @@
                     @endif
                 </div>
                 <button type="button" class="btn btn-soft btn-sm" title="Ubah ketersediaan" data-toggle-btn data-url="{{ route('alat.toggle', $eq) }}"><i class="bi {{ $eq->is_available ? 'bi-toggle-on' : 'bi-toggle-off' }}" data-eq-icon></i></button>
+                <form method="POST" action="{{ route('alat.sembunyi', $eq) }}" data-confirm="{{ $eq->name }} akan dimatikan: tidak tampil di daftar ini dan tidak dipakai program AI. Bisa ditampilkan lagi kapan saja dari bagian Alat yang Dimatikan di bawah." data-confirm-title="Matikan alat ini?">@csrf @method('PATCH')
+                    <button class="btn btn-soft btn-sm" title="Matikan alat (tidak tampil)"><i class="bi bi-eye-slash"></i></button>
+                </form>
                 <form method="POST" action="{{ route('alat.foto', $eq) }}" enctype="multipart/form-data">@csrf @method('PATCH')
                     <label class="btn btn-soft btn-sm mb-0" style="cursor:pointer" title="{{ $eq->image_path ? 'Ganti foto alat' : 'Tambah foto alat' }}"><i class="bi bi-camera"></i><input type="file" name="image" accept="image/*" class="d-none" data-photo-input></label>
                 </form>
@@ -63,6 +66,25 @@
 
 @if($grouped->isEmpty())
     <div class="text-center text-secondary py-4">Belum ada alat. Tambahkan alat pertama kamu di atas ya 💕</div>
+@endif
+
+@if(!empty($hiddenEquipments) && $hiddenEquipments->isNotEmpty())
+    <h6 class="fw-bold text-uppercase small mt-4" style="color:var(--muted)">Alat yang Dimatikan</h6>
+    <div class="small text-secondary mb-2">Alat ini tidak tampil di daftar utama dan tidak dipakai program AI. Tekan tombol mata untuk menampilkannya lagi.</div>
+    @foreach($hiddenEquipments as $eq)
+        <div class="agenda-item" style="opacity:.65">
+            @if($eq->image_path)
+                <img src="{{ $eq->thumbUrl() }}" alt="Foto {{ $eq->name }}" class="rounded-3 flex-shrink-0" style="width:52px;height:52px;object-fit:cover">
+            @endif
+            <div class="agenda-body">
+                <div class="nm">{{ $eq->name }}</div>
+                <div class="pg">Dimatikan (tidak tampil)</div>
+            </div>
+            <form method="POST" action="{{ route('alat.sembunyi', $eq) }}">@csrf @method('PATCH')
+                <button class="btn btn-soft btn-sm" title="Tampilkan lagi"><i class="bi bi-eye"></i> Tampilkan</button>
+            </form>
+        </div>
+    @endforeach
 @endif
 
 @if($grouped->isNotEmpty())

@@ -12,7 +12,8 @@ class EquipmentController extends Controller
 {
     public function index()
     {
-        $equipments = Equipment::orderBy('category')->orderBy('name')->get()->groupBy('category');
+        $equipments = Equipment::where('is_hidden', false)->orderBy('category')->orderBy('name')->get()->groupBy('category');
+        $hiddenEquipments = Equipment::where('is_hidden', true)->orderBy('name')->get();
 
         // Bagian Media Gerakan: semua nama gerakan yang dikenal (dari program aktif
         // + baris exercise_media), masing-masing dipasangkan medianya bila sudah ada.
@@ -23,6 +24,7 @@ class EquipmentController extends Controller
 
         return view('equipments', [
             'grouped' => $equipments,
+            'hiddenEquipments' => $hiddenEquipments,
             'categories' => Equipment::CATEGORIES,
             'exerciseRows' => $exerciseRows,
         ]);
@@ -113,6 +115,16 @@ class EquipmentController extends Controller
         }
 
         return back();
+    }
+
+    /** Matikan/hidupkan alat: yang dimatikan tidak tampil di daftar utama dan tidak dipakai program. */
+    public function toggleHidden(Equipment $equipment)
+    {
+        $equipment->update(['is_hidden' => ! $equipment->is_hidden]);
+
+        return back()->with('success', $equipment->is_hidden
+            ? $equipment->name . ' dimatikan, tidak tampil di daftar dan tidak dipakai program.'
+            : $equipment->name . ' ditampilkan lagi di daftar alat ✨');
     }
 
     public function destroy(Equipment $equipment)

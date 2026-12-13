@@ -148,6 +148,14 @@ class GowaWhatsappService
             $lines[] = "Target protein harian kakak: *{$max} g*.";
         }
         $lines[] = 'Setelah latihan, yuk makan dalam 1-2 jam: ' . Client::proteinFoodHint((int) round($max * 0.3)) . '.';
+        $saran = $this->weeklyAdvice($client);
+        if ($saran !== null) {
+            $lines[] = '';
+            $lines[] = '*Saran Minggu Ini* 📌';
+            foreach (explode("\n", $saran) as $saranLine) {
+                $lines[] = $saranLine;
+            }
+        }
         $lines[] = '';
         $lines[] = '*Tips Pemulihan* 😴';
         $lines[] = 'Minum air putih yang cukup, tidur 7-8 jam, dan lakukan peregangan ringan ya kak. Otot tumbuh saat istirahat!';
@@ -163,5 +171,36 @@ class GowaWhatsappService
         $lines[] = '_- Gym Tracker by Neil_';
 
         return implode("\n", $lines);
+    }
+
+    /**
+     * Saran latihan + jam makan mingguan untuk laporan WA, dipilih dari goal klien
+     * dan pengukuran body fat terakhir. Null bila klien belum pernah diukur body fat-nya
+     * (blok saran tidak ditampilkan). Ambang body fat tinggi: Wanita >= 32%, Pria >= 25%.
+     */
+    private function weeklyAdvice(Client $client): ?string
+    {
+        $last = $client->measurements()->reorder('measured_at', 'desc')->reorder('id', 'desc')->first();
+        if (! $last || $last->fat_percent === null) {
+            return null;
+        }
+        $goal = (string) $client->goal;
+        $fatTinggi = (float) $last->fat_percent >= ($client->gender === 'Pria' ? 25 : 32);
+
+        if (str_contains($goal, 'Lari') || str_contains($goal, 'Marathon')) {
+            return "Lari 3x seminggu ya: 1x easy run santai, 1x tempo atau interval, 1x long run di akhir pekan. Ditambah latihan beban 2x seminggu buat penopang kaki dan mencegah cedera.\n"
+                . 'Jam makan: sarapan sebelum lari pagi jangan dilewatkan (boleh ringan dulu, makan besarnya setelah lari), dan makan malam cukup karbohidrat buat isi ulang tenaga.';
+        }
+        if (str_contains($goal, 'Naik Massa')) {
+            return "Latihan beban 3-4x seminggu, fokus nambah beban pelan-pelan tiap minggu. Kardio dibatasi cukup 1x ringan saja ya, biar kalori yang masuk nggak kebuang dan berat badan bisa naik.\n"
+                . 'Makan surplus: 3x makan besar plus 2x snack di antara jam makan, protein di tiap waktu makan. Jangan skip sarapan, itu yang paling sering bikin bulking gagal.';
+        }
+        if (str_contains($goal, 'Turun Berat') || $fatTinggi) {
+            return "Latihan beban 3-4x seminggu ya, ditambah kardio ringan 2-3x seminggu (jalan cepat atau incline treadmill 20-30 menit). Kardio ini bantu bakar kalori tanpa bikin otot ikut turun, jadi jangan dilewatkan.\n"
+                . 'Jam makan dijaga teratur: sarapan, makan siang, snack sore, makan malam. Usahakan makan terakhir 2-3 jam sebelum tidur, dan ada protein di tiap waktu makan biar kenyang lebih lama.';
+        }
+
+        return "Latihan beban 3-4x seminggu sudah pas buat goal kamu. Di hari istirahat, jalan santai 20-30 menit boleh banget buat pemulihan.\n"
+            . 'Jam makan teratur ya: sarapan, makan siang, snack sore, makan malam, dengan protein di tiap waktu makan. Makan ringan 1-2 jam sebelum latihan biar tenaganya cukup.';
     }
 }
