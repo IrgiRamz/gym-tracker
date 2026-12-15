@@ -44,6 +44,7 @@ class ClientController extends Controller
             'waist_cm' => ['nullable', 'integer', 'min:40', 'max:250'],
             'goal' => ['required', Rule::in(Client::GOALS)],
             'goal_note' => ['nullable', 'string', 'max:200'],
+            'health_condition' => ['nullable', 'string', 'max:200'],
             'body_focus' => ['required', 'array', 'min:1'],
             'body_focus.*' => [Rule::in(Client::FOCUSES)],
             'pt_frequency_per_week' => ['required', Rule::in([1, 2, 3, 4, 5])],

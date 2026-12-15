@@ -50,6 +50,7 @@
                 @if($c->waist_cm)<span class="tag">Lingkar perut {{ $c->waist_cm }} cm</span>@endif
             </div>
             @if($c->goal_note)<div class="small text-secondary mb-2">🎯 {{ $c->goal_note }}</div>@endif
+            @if($c->health_condition)<div class="small text-secondary mb-2">🩺 {{ $c->health_condition }}</div>@endif
             <div class="row g-2 mb-3">
                 <div class="col-4"><div class="stat"><b>{{ $c->remaining_sessions }}</b><span>Sisa sesi</span></div></div>
                 @php
@@ -70,7 +71,7 @@
             </div>
             <div class="d-flex flex-wrap gap-2 mt-2">
                 <button type="button" class="btn btn-soft btn-sm flex-fill" title="Edit data klien" data-bs-toggle="modal" data-bs-target="#editModal"
-                    data-client="{{ json_encode(['id' => $c->id, 'name' => $c->name, 'phone' => $c->phone, 'gender' => $c->gender, 'age' => $c->age, 'weight_kg' => (float) $c->weight_kg, 'height_cm' => $c->height_cm, 'waist_cm' => $c->waist_cm, 'goal' => $c->goal, 'goal_note' => $c->goal_note, 'body_focus' => $c->body_focus ?? [], 'pt_frequency_per_week' => (int) $c->pt_frequency_per_week, 'activity_level' => $c->activity_level ?? 'Cukup Aktif', 'remaining_sessions' => (int) $c->remaining_sessions, 'is_trial' => (bool) $c->is_trial, 'notes' => $c->notes]) }}"><i class="bi bi-pencil-fill"></i> Edit Data</button>
+                    data-client="{{ json_encode(['id' => $c->id, 'name' => $c->name, 'phone' => $c->phone, 'gender' => $c->gender, 'age' => $c->age, 'weight_kg' => (float) $c->weight_kg, 'height_cm' => $c->height_cm, 'waist_cm' => $c->waist_cm, 'goal' => $c->goal, 'goal_note' => $c->goal_note, 'health_condition' => $c->health_condition, 'body_focus' => $c->body_focus ?? [], 'pt_frequency_per_week' => (int) $c->pt_frequency_per_week, 'activity_level' => $c->activity_level ?? 'Cukup Aktif', 'remaining_sessions' => (int) $c->remaining_sessions, 'is_trial' => (bool) $c->is_trial, 'notes' => $c->notes]) }}"><i class="bi bi-pencil-fill"></i> Edit Data</button>
                 <form method="POST" action="{{ route('klien.destroy', $c) }}" data-confirm="Data {{ $c->name }} beserta seluruh jadwal dan programnya akan dihapus permanen." data-confirm-title="Hapus klien ini?">@csrf @method('DELETE')
                     <button class="btn btn-sm btn-outline-danger"><i class="bi bi-trash"></i> Hapus</button>
                 </form>
@@ -153,6 +154,8 @@
                         </div></div>
                     <div class="mb-3"><label class="form-label">Alasan / tujuan khusus <small class="text-secondary fw-normal">opsional, bebas ditulis</small></label>
                         <input name="goal_note" class="form-control" maxlength="200" placeholder="Contoh: mau kuat lari jauh, persiapan marathon bulan Oktober"></div>
+                    <div class="mb-3"><label class="form-label">Kondisi kesehatan khusus <small class="text-secondary fw-normal">opsional, mis. asma, hipertensi</small></label>
+                        <input name="health_condition" class="form-control" maxlength="200" placeholder="Contoh: asma ringan"></div>
                     <div class="mb-3"><label class="form-label">Fokus bagian tubuh <small class="text-secondary fw-normal">bisa pilih lebih dari satu</small></label>
                         <div class="chips" id="focusChips">
                             @foreach($focuses as $f)<span class="chip {{ $f === 'Seluruh Tubuh' ? 'active' : '' }}" data-value="{{ $f }}">{{ $f }}</span>@endforeach
@@ -249,6 +252,8 @@
                     </div></div>
                 <div class="mb-3"><label class="form-label">Alasan / tujuan khusus <small class="text-secondary fw-normal">opsional, bebas ditulis</small></label>
                     <input name="goal_note" class="form-control" maxlength="200" placeholder="Contoh: mau kuat lari jauh, persiapan marathon bulan Oktober"></div>
+                    <div class="mb-3"><label class="form-label">Kondisi kesehatan khusus <small class="text-secondary fw-normal">opsional, mis. asma, hipertensi</small></label>
+                        <input name="health_condition" class="form-control" maxlength="200" placeholder="Contoh: asma ringan"></div>
                 <div class="mb-3"><label class="form-label">Fokus bagian tubuh <small class="text-secondary fw-normal">bisa pilih lebih dari satu</small></label>
                     <div class="chips" id="editFocusChips">
                         @foreach($focuses as $f)<span class="chip" data-value="{{ $f }}">{{ $f }}</span>@endforeach
@@ -449,6 +454,13 @@
                     <div class="col-3"><label class="form-label small" for="mf_muscle_arms">Lengan</label><input type="number" class="form-control" id="mf_muscle_arms" step="any" min="0" max="100" inputmode="decimal"></div>
                     <div class="col-3"><label class="form-label small" for="mf_muscle_legs">Kaki</label><input type="number" class="form-control" id="mf_muscle_legs" step="any" min="0" max="100" inputmode="decimal"></div>
                 </div>
+                <div class="fw-bold small mb-1">Health assessment <small class="text-secondary fw-normal">opsional</small></div>
+                <div class="row g-2 mb-3">
+                    <div class="col-3"><label class="form-label small" for="mf_hip_cm">Pinggul (cm)</label><input type="number" class="form-control" id="mf_hip_cm" step="0.1" min="20" max="300" inputmode="decimal" placeholder="mis. 102"></div>
+                    <div class="col-3"><label class="form-label small" for="mf_bp_systolic">Tensi atas</label><input type="number" class="form-control" id="mf_bp_systolic" min="60" max="260" inputmode="numeric" placeholder="120"></div>
+                    <div class="col-3"><label class="form-label small" for="mf_bp_diastolic">Tensi bawah</label><input type="number" class="form-control" id="mf_bp_diastolic" min="30" max="180" inputmode="numeric" placeholder="80"></div>
+                    <div class="col-3"><label class="form-label small" for="mf_resting_hr">RHR (BPM)</label><input type="number" class="form-control" id="mf_resting_hr" min="30" max="160" inputmode="numeric" placeholder="mis. 68"></div>
+                </div>
                 <div><label class="form-label fw-bold small" for="mf_note">Catatan / target</label>
                     <textarea class="form-control" id="mf_note" rows="2" maxlength="1000" placeholder="mis. Target: membentuk dan mengencangkan otot kaki"></textarea></div>
             </div>
@@ -626,7 +638,7 @@
         editForm.action = '/klien/' + d.id;
         document.getElementById('editTitle').textContent = 'Edit ' + d.name + ' ✏️';
         f.name.value = d.name; f.phone.value = d.phone; f.age.value = d.age ?? ''; f.weight_kg.value = d.weight_kg;
-        f.height_cm.value = d.height_cm ?? ''; f.waist_cm.value = d.waist_cm ?? ''; f.goal_note.value = d.goal_note ?? '';
+        f.height_cm.value = d.height_cm ?? ''; f.waist_cm.value = d.waist_cm ?? ''; f.goal_note.value = d.goal_note ?? ''; if (f.health_condition) f.health_condition.value = d.health_condition ?? '';
         f.remaining_sessions.value = d.remaining_sessions; f.notes.value = d.notes ?? '';
         f.is_trial.checked = !!d.is_trial;
         editForm.querySelectorAll('[data-chip-group]').forEach(g => {
@@ -980,7 +992,7 @@
     const fmtN = n => (n === null || n === undefined) ? null : (+n).toString();
     let measureCtx = { clientId: null, items: [] };
     let measureEditId = null;
-    const MF_FIELDS = ['measured_at', 'weight_kg', 'fat_percent', 'visceral_fat', 'subq_whole', 'subq_trunk', 'subq_arms', 'subq_legs', 'muscle_whole', 'muscle_trunk', 'muscle_arms', 'muscle_legs', 'waist_cm', 'note'];
+    const MF_FIELDS = ['measured_at', 'weight_kg', 'fat_percent', 'visceral_fat', 'subq_whole', 'subq_trunk', 'subq_arms', 'subq_legs', 'muscle_whole', 'muscle_trunk', 'muscle_arms', 'muscle_legs', 'waist_cm', 'hip_cm', 'bp_systolic', 'bp_diastolic', 'resting_hr', 'note'];
     function measureSegLine(label, w, t, a, l) {
         const parts = [['Seluruh', w], ['Trunk', t], ['Lengan', a], ['Kaki', l]]
             .filter(([, v]) => v !== null && v !== undefined)
@@ -995,9 +1007,18 @@
     }
     function renderMeasurements(d) {
         const s = d.summary;
-        document.getElementById('measureSummary').innerHTML = s ? `<div class="protein-box mb-3">
+        const an = d.analysis, he = d.health || {};
+        const analysisHtml = an ? `<div class="protein-box mb-3">
+            <div class="fw-bold small mb-1"><i class="bi bi-clipboard2-pulse"></i> Analisis Komposisi Tubuh</div>
+            <div class="fw-bold" style="color:${an.healthy ? '#16a34a' : '#db2777'}">${escM(an.title)} &middot; ${escM(an.status)}</div>
+            <div class="small">Massa lemak ${an.fat_delta_kg > 0 ? '+' : ''}${fmtN(an.fat_delta_kg)} kg, bobot murni ${an.lean_delta_kg > 0 ? '+' : ''}${fmtN(an.lean_delta_kg)} kg (${escM(an.first_date)} &rarr; ${escM(an.latest_date)}).</div>
+            <div class="small mt-1">${escM(an.advice)}</div>
+            ${he.whr ? `<div class="small mt-1">Rasio pinggang-pinggul: <b>${fmtN(he.whr)}</b>${he.whr_risk ? ' <span style="color:#db2777">(di atas batas aman, risiko obesitas sentral)</span>' : ' (dalam batas aman)'}</div>` : ''}
+            ${he.rhr_warning ? `<div class="small mt-1" style="color:#db2777">⚠️ ${escM(he.rhr_warning)}</div>` : ''}
+            </div>` : (he.rhr_warning ? `<div class="protein-box mb-3"><div class="small" style="color:#db2777">⚠️ ${escM(he.rhr_warning)}</div></div>` : '');
+        document.getElementById('measureSummary').innerHTML = analysisHtml + (s ? `<div class="protein-box mb-3">
             <div class="fw-bold small mb-1"><i class="bi bi-graph-up-arrow"></i> Perubahan ${escM(s.first_date)} &rarr; ${escM(s.latest_date)}</div>
-            <div class="row g-1 text-center">${measureDeltaChip('Berat', s.weight, ' kg')}${measureDeltaChip('Lemak', s.fat, '%')}${measureDeltaChip('Visceral', s.visceral, '')}${measureDeltaChip('Lingkar Perut', s.waist, ' cm')}${measureDeltaChip('Otot', s.muscle, '%', false)}</div></div>` : '';
+            <div class="row g-1 text-center">${measureDeltaChip('Berat', s.weight, ' kg')}${measureDeltaChip('Lemak', s.fat, '%')}${measureDeltaChip('Visceral', s.visceral, '')}${measureDeltaChip('Lingkar Perut', s.waist, ' cm')}${measureDeltaChip('Otot', s.muscle, '%', false)}</div></div>` : '');
         document.getElementById('measureList').innerHTML = d.items.length ? d.items.map(m => `
             <div class="client-card mb-2">
                 <div class="d-flex justify-content-between align-items-start gap-2">
@@ -1012,6 +1033,9 @@
                     ${m.fat_percent !== null ? `<span class="small border rounded-pill px-2 py-1">Lemak <b>${fmtN(m.fat_percent)}%</b></span>` : ''}
                     ${m.visceral_fat !== null ? `<span class="small border rounded-pill px-2 py-1">Visceral <b>${fmtN(m.visceral_fat)}</b></span>` : ''}
                     ${m.waist_cm !== null ? `<span class="small border rounded-pill px-2 py-1">Perut <b>${fmtN(m.waist_cm)} cm</b></span>` : ''}
+                    ${m.hip_cm !== null && m.hip_cm !== undefined ? `<span class="small border rounded-pill px-2 py-1">Pinggul <b>${fmtN(m.hip_cm)} cm</b></span>` : ''}
+                    ${m.bp_systolic ? `<span class="small border rounded-pill px-2 py-1">Tensi <b>${m.bp_systolic}/${m.bp_diastolic ?? '-'}</b></span>` : ''}
+                    ${m.resting_hr ? `<span class="small border rounded-pill px-2 py-1">RHR <b>${m.resting_hr} BPM</b></span>` : ''}
                 </div>
                 ${measureSegLine('Lemak bawah kulit', m.subq_whole, m.subq_trunk, m.subq_arms, m.subq_legs)}
                 ${measureSegLine('Otot rangka', m.muscle_whole, m.muscle_trunk, m.muscle_arms, m.muscle_legs)}

@@ -187,20 +187,34 @@ class GowaWhatsappService
         $goal = (string) $client->goal;
         $fatTinggi = (float) $last->fat_percent >= ($client->gender === 'Pria' ? 25 : 32);
 
+        // Analisis 9 skenario komposisi + health assessment (materi Ade Rai).
+        $extra = '';
+        $analysis = $client->compositionAnalysis();
+        if ($analysis) {
+            $extra .= "\nAnalisis komposisi tubuhmu: {$analysis['title']} ({$analysis['status']}). {$analysis['advice']}";
+        }
+        if (str_contains(strtolower((string) $client->health_condition), 'asma')) {
+            $extra .= "\nKarena ada riwayat asma, saat kardio bernapaslah lewat hidung ya, bukan mulut, supaya saluran napas tetap hangat dan lembap.";
+        }
+        $alerts = $client->healthAlerts();
+        if (! empty($alerts['rhr_warning'])) {
+            $extra .= "\n" . $alerts['rhr_warning'];
+        }
+
         if (str_contains($goal, 'Lari') || str_contains($goal, 'Marathon')) {
             return "Lari 3x seminggu ya: 1x easy run santai, 1x tempo atau interval, 1x long run di akhir pekan. Ditambah latihan beban 2x seminggu buat penopang kaki dan mencegah cedera.\n"
-                . 'Jam makan: sarapan sebelum lari pagi jangan dilewatkan (boleh ringan dulu, makan besarnya setelah lari), dan makan malam cukup karbohidrat buat isi ulang tenaga.';
+                . 'Jam makan: sarapan sebelum lari pagi jangan dilewatkan (boleh ringan dulu, makan besarnya setelah lari), dan makan malam cukup karbohidrat buat isi ulang tenaga.' . $extra;
         }
         if (str_contains($goal, 'Naik Massa')) {
             return "Latihan beban 3-4x seminggu, fokus nambah beban pelan-pelan tiap minggu. Kardio dibatasi cukup 1x ringan saja ya, biar kalori yang masuk nggak kebuang dan berat badan bisa naik.\n"
-                . 'Makan surplus: 3x makan besar plus 2x snack di antara jam makan, protein di tiap waktu makan. Jangan skip sarapan, itu yang paling sering bikin bulking gagal.';
+                . 'Makan surplus: 3x makan besar plus 2x snack di antara jam makan, protein di tiap waktu makan. Jangan skip sarapan, itu yang paling sering bikin bulking gagal.' . $extra;
         }
         if (str_contains($goal, 'Turun Berat') || $fatTinggi) {
             return "Latihan beban 3-4x seminggu ya, ditambah kardio ringan 2-3x seminggu (jalan cepat atau incline treadmill 20-30 menit). Kardio ini bantu bakar kalori tanpa bikin otot ikut turun, jadi jangan dilewatkan.\n"
-                . 'Jam makan dijaga teratur: sarapan, makan siang, snack sore, makan malam. Usahakan makan terakhir 2-3 jam sebelum tidur, dan ada protein di tiap waktu makan biar kenyang lebih lama.';
+                . 'Jam makan dijaga teratur: sarapan, makan siang, snack sore, makan malam. Usahakan makan terakhir 2-3 jam sebelum tidur, dan ada protein di tiap waktu makan biar kenyang lebih lama.' . $extra;
         }
 
         return "Latihan beban 3-4x seminggu sudah pas buat goal kamu. Di hari istirahat, jalan santai 20-30 menit boleh banget buat pemulihan.\n"
-            . 'Jam makan teratur ya: sarapan, makan siang, snack sore, makan malam, dengan protein di tiap waktu makan. Makan ringan 1-2 jam sebelum latihan biar tenaganya cukup.';
+            . 'Jam makan teratur ya: sarapan, makan siang, snack sore, makan malam, dengan protein di tiap waktu makan. Makan ringan 1-2 jam sebelum latihan biar tenaganya cukup.' . $extra;
     }
 }

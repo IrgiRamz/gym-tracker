@@ -447,6 +447,15 @@ class CardImageService
                 } else {
                     $ucapan = 'Konsistensimu menyelesaikan paket ini adalah pencapaian tersendiri. Terus lanjutkan!';
                 }
+                $analysis = $client->compositionAnalysis($schedule->scheduled_date->toDateString());
+                if ($analysis) {
+                    $ucapan = match ($analysis['scenario']) {
+                        7 => 'Lemakmu turun dan bobot murnimu naik, hasil paling ideal. Kerja kerasmu terbayar!',
+                        8 => 'Lemakmu turun tanpa mengorbankan ototmu. Kerja kerasmu terbayar!',
+                        4 => 'Bobot murnimu naik dengan lemak terkendali. Kerja kerasmu terbayar!',
+                        default => $ucapan . ' Coach Neil sudah siapkan penyesuaian buat langkah berikutnya.',
+                    };
+                }
                 $ucapanLines = $this->wrap($ucapan, 'semibold', 27, $cw);
 
                 $base = $y + 82 + 14; // tepat di bawah pil indikator
@@ -750,6 +759,16 @@ class CardImageService
                 $ucapan = $praise
                     ? ucfirst(count($praise) > 1 ? implode(', ', array_slice($praise, 0, -1)) . ' dan ' . end($praise) : $praise[0]) . '. Kerja kerasmu terbayar!'
                     : 'Konsistensimu menyelesaikan paket ini adalah pencapaian tersendiri. Terus lanjutkan!';
+                // Analisis 9 skenario komposisi (Ade Rai) mempertajam ucapan bila datanya ada.
+                $analysis = $client->compositionAnalysis($schedule->scheduled_date->toDateString());
+                if ($analysis) {
+                    $ucapan = match ($analysis['scenario']) {
+                        7 => 'Lemakmu turun dan bobot murnimu naik, hasil paling ideal. Kerja kerasmu terbayar!',
+                        8 => 'Lemakmu turun tanpa mengorbankan ototmu. Kerja kerasmu terbayar!',
+                        4 => 'Bobot murnimu naik dengan lemak terkendali. Kerja kerasmu terbayar!',
+                        default => $ucapan . ' Coach Neil sudah siapkan penyesuaian buat langkah berikutnya.',
+                    };
+                }
                 $ucapanLines = $this->wrap($ucapan, 'semibold', 27, $cw);
                 $base = $y + 14;
                 $avail = self::FOOTER_Y - 12 - $base;

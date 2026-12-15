@@ -58,6 +58,10 @@ class ClientMeasurementController extends Controller
             'subq_whole' => $pct, 'subq_trunk' => $pct, 'subq_arms' => $pct, 'subq_legs' => $pct,
             'muscle_whole' => $pct, 'muscle_trunk' => $pct, 'muscle_arms' => $pct, 'muscle_legs' => $pct,
             'waist_cm' => ['nullable', 'numeric', 'min:20', 'max:300'],
+            'hip_cm' => ['nullable', 'numeric', 'min:20', 'max:300'],
+            'bp_systolic' => ['nullable', 'integer', 'min:60', 'max:260'],
+            'bp_diastolic' => ['nullable', 'integer', 'min:30', 'max:180'],
+            'resting_hr' => ['nullable', 'integer', 'min:30', 'max:160'],
             'note' => ['nullable', 'string', 'max:1000'],
         ], [
             'measured_at.required' => 'Tanggal pengukuran wajib diisi ya.',
@@ -118,7 +122,8 @@ class ClientMeasurementController extends Controller
             ];
         }
 
-        return ['name' => $client->name, 'items' => $items, 'summary' => $summary];
+        return ['name' => $client->name, 'items' => $items, 'summary' => $summary,
+            'analysis' => $client->compositionAnalysis(), 'health' => $client->healthAlerts()];
     }
 
     private function item(ClientMeasurement $m): array
@@ -136,6 +141,9 @@ class ClientMeasurementController extends Controller
             'muscle_whole' => $num('muscle_whole'), 'muscle_trunk' => $num('muscle_trunk'),
             'muscle_arms' => $num('muscle_arms'), 'muscle_legs' => $num('muscle_legs'),
             'waist_cm' => $num('waist_cm'),
+            'hip_cm' => $num('hip_cm'),
+            'bp_systolic' => $m->bp_systolic, 'bp_diastolic' => $m->bp_diastolic,
+            'resting_hr' => $m->resting_hr,
             'note' => $m->note,
         ];
     }

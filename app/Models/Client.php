@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class Client extends Model
 {
     protected $fillable = [
-        'name', 'phone', 'gender', 'age', 'weight_kg', 'height_cm', 'waist_cm', 'goal', 'goal_note', 'body_focus',
+        'name', 'phone', 'gender', 'age', 'weight_kg', 'height_cm', 'waist_cm', 'goal', 'goal_note', 'health_condition', 'body_focus',
         'pt_frequency_per_week', 'activity_level', 'remaining_sessions', 'is_trial', 'archived_at',
         'daily_protein_min', 'daily_protein_max', 'daily_protein_target', 'notes',
     ];
@@ -50,6 +50,88 @@ class Client extends Model
     public function weightLogs(): HasMany
     {
         return $this->hasMany(WeightLog::class)->orderBy('recorded_at')->orderBy('id');
+    }
+
+    /**
+     * Analisis 9 skenario pergeseran komposisi fisik (materi Ade Rai): lemak
+     * (massa lemak kg) dan bobot murni (massa tanpa lemak kg) dari pengukuran
+     * pertama ke terakhir, masing-masing naik/tetap/turun. Hanya 3 skenario
+     * yang sehat. Null bila belum ada 2 pengukuran ber-body-fat.
+     */
+    public function compositionAnalysis(?string $until = null): ?array
+    {
+        $q = $this->measurements()->whereNotNull('fat_percent');
+        if ($until !== null) {
+            $q->where('measured_at', '<=', $until);
+        }
+        $all = $q->get();
+        if ($all->count() < 2) {
+            return null;
+        }
+        $first = $all->first();
+        $last = $all->last();
+        $fatMass = fn ($m) => (float) $m->weight_kg * (float) $m->fat_percent / 100;
+        $leanMass = fn ($m) => (float) $m->weight_kg - $fatMass($m);
+        $dFat = $fatMass($last) - $fatMass($first);
+        $dLean = $leanMass($last) - $leanMass($first);
+        $dir = fn (float $d) => $d > 0.3 ? 'naik' : ($d < -0.3 ? 'turun' : 'tetap');
+        $f = $dir($dFat);
+        $l = $dir($dLean);
+
+        $map = [
+            'naik|naik' => [1, 'Kurang Tepat', 'Latihan bebanmu sudah tepat, tapi surplus kalorinya terlalu besar. Tambah aerobik 30 menit setelah latihan beban 3x seminggu dan kurangi karbohidrat sederhana serta minyak goreng.'],
+            'naik|tetap' => [2, 'Kurang Tepat', 'Intensitas beban dan surplus kalori perlu dibenahi. Naikkan intensitas dan teknik latihan beban, tambah aerobik 3x seminggu, kurangi karbohidrat dan lemak tambahan.'],
+            'naik|turun' => [3, 'Buruk', 'Latihan beban belum seimbang, kardio berlebihan, defisit terlalu ekstrem, atau kurang istirahat. Perbaiki rasio beban vs kardio, makronutrisi, dan kualitas tidur.'],
+            'tetap|naik' => [4, 'Sehat', 'Bobot murni naik dengan lemak terkendali, ideal untuk target naik berat badan. Kalau kadar lemak awal masih tinggi, buat defisit ringan dan tambah aerobik 3x seminggu.'],
+            'tetap|tetap' => [5, 'Stagnan', 'Intensitas kurang, frekuensi latihan terlalu jarang, atau pola makan belum berubah. Naikkan intensitas beban, lakukan aerobik zona fat-burn, dan buat meal plan terukur.'],
+            'tetap|turun' => [6, 'Kurang Tepat', 'Terlalu fokus kardio tanpa beban memadai dan kurang istirahat. Seimbangkan aerobik, naikkan protein, kurangi karbohidrat dan lemak, optimalkan istirahat.'],
+            'turun|naik' => [7, 'Sehat', 'Hasil paling ideal: lemak berkurang bersamaan dengan bertambahnya massa otot murni (body recomposition). Pertahankan pola ini!'],
+            'turun|tetap' => [8, 'Sehat', 'Berhasil memangkas cadangan lemak tanpa mengorbankan massa otot murni. Pertahankan pola ini!'],
+            'turun|turun' => [9, 'Katabolik', 'Defisit kalori terlalu besar atau kardio terlalu lama sehingga otot ikut menyusut. Kurangi durasi kardio, tambahkan kalori dari protein, dan perbaiki istirahat.'],
+        ];
+        [$no, $status, $advice] = $map["$f|$l"];
+
+        return [
+            'scenario' => $no,
+            'status' => $status,
+            'healthy' => $status === 'Sehat',
+            'title' => "Lemak $f, bobot murni $l",
+            'advice' => $advice,
+            'fat_delta_kg' => round($dFat, 1),
+            'lean_delta_kg' => round($dLean, 1),
+            'first_date' => $first->measured_at->translatedFormat('d M Y'),
+            'latest_date' => $last->measured_at->translatedFormat('d M Y'),
+        ];
+    }
+
+    /**
+     * Peringatan health assessment dari pengukuran terakhir: rasio
+     * pinggang-pinggul (WHR) dan kenaikan detak jantung istirahat (RHR)
+     * lebih dari 5 BPM dari pengukuran sebelumnya.
+     */
+    public function healthAlerts(): array
+    {
+        $alerts = [];
+        $all = $this->measurements()->get();
+        $last = $all->last();
+        if (! $last) {
+            return $alerts;
+        }
+        if ($last->waist_cm !== null && $last->hip_cm !== null && (float) $last->hip_cm > 0) {
+            $whr = round((float) $last->waist_cm / (float) $last->hip_cm, 2);
+            $limit = $this->gender === 'Pria' ? 0.90 : 0.85;
+            $alerts['whr'] = $whr;
+            $alerts['whr_risk'] = $whr >= $limit;
+        }
+        $rhrs = $all->filter(fn ($m) => $m->resting_hr !== null)->values();
+        if ($rhrs->count() >= 2) {
+            $prev = $rhrs[$rhrs->count() - 2]->resting_hr;
+            $now = $rhrs->last()->resting_hr;
+            if ($now - $prev > 5) {
+                $alerts['rhr_warning'] = "Detak jantung istirahat naik dari $prev ke $now BPM. Ini bisa tanda kurang tidur, dehidrasi, stres, atau overtraining. Istirahat cukup dan minum air yang banyak ya.";
+            }
+        }
+        return $alerts;
     }
 
     public function measurements(): HasMany

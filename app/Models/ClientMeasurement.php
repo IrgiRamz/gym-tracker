@@ -16,7 +16,7 @@ class ClientMeasurement extends Model
         'client_id', 'measured_at', 'weight_kg', 'fat_percent', 'visceral_fat',
         'subq_whole', 'subq_trunk', 'subq_arms', 'subq_legs',
         'muscle_whole', 'muscle_trunk', 'muscle_arms', 'muscle_legs',
-        'waist_cm', 'note',
+        'waist_cm', 'hip_cm', 'bp_systolic', 'bp_diastolic', 'resting_hr', 'note',
     ];
 
     protected $casts = ['measured_at' => 'date:Y-m-d'];
