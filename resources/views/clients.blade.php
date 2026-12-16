@@ -800,6 +800,43 @@
         });
     });
 
+
+    // --- Pemilih gerakan: daftar ringkas, ketuk gerakan untuk detailnya dulu baru pilih (16 Des 2026) ---
+    const pickSearchHtml = () => `<div class="input-group mb-2"><span class="input-group-text" style="background:#fff"><i class="bi bi-search"></i></span><input type="text" class="form-control" placeholder="Cari gerakan atau ototnya..." data-pick-search autocomplete="off"></div>`;
+    const pickBadge = a => a.match ? `<span class="badge rounded-pill flex-shrink-0" style="background:${a.match === 'Sangat sesuai' ? '#16a34a' : a.match === 'Sesuai' ? 'var(--pink)' : '#9ca3af'}">${escP(a.match)}</span>` : '';
+    const pickItemHtml = (a, attr) => `<button type="button" class="btn btn-soft w-100 text-start mb-2" ${attr}="${escP(a.name)}" data-pick-item>
+        <span class="d-flex justify-content-between align-items-center gap-2"><span class="fw-bold">${escP(a.name)}</span>${pickBadge(a)}</span>
+        <span class="small text-secondary d-block">${a.area ? escP(a.area) + ' &middot; ' : ''}${escP(a.equipment)}</span>
+        ${a.muscle ? `<span class="small d-block" style="color:var(--pink-dark)">🎯 Melatih: ${escP(a.muscle)}</span>` : ''}
+        <span class="small text-secondary d-block">Ketuk untuk lihat detailnya &rsaquo;</span></button>`;
+    const pickGroupsHtml = (alternatives, attr) => {
+        const sesuai = alternatives.filter(a => !a.match || a.match !== 'Satu area');
+        const lain = alternatives.filter(a => a.match === 'Satu area');
+        let h = sesuai.length ? `<div class="fw-bold small mt-2 mb-1">Paling sesuai, ototnya sama</div>` + sesuai.map(a => pickItemHtml(a, attr)).join('') : '';
+        h += lain.length ? `<div class="fw-bold small mt-3 mb-1">Pilihan lain satu area</div>` + lain.map(a => pickItemHtml(a, attr)).join('') : '';
+        return h;
+    };
+    const pickDetailHtml = (a, pickAttr, backKind) => `<div class="ex-row mb-3">
+        <div class="d-flex justify-content-between align-items-center gap-2"><div class="fw-bold fs-5">${escP(a.name)}</div>${pickBadge(a)}</div>
+        ${a.area ? `<div class="small text-secondary">Area: ${escP(a.area)}</div>` : ''}
+        ${a.muscle ? `<div class="mt-2" style="color:var(--pink-dark)">🎯 <b>Melatih:</b> ${escP(a.muscle)}</div>` : ''}
+        <div class="small mt-2">Alat: <b>${escP(a.equipment)}</b></div>
+        <div class="small">Target: <b>${escP(a.sets_reps)}${a.target_kg > 0 ? ' &middot; ' + escP(a.target_kg) + ' kg' : ''}</b></div>
+        ${a.bench ? `<div class="small">🪑 Bench: ${escP(a.bench)}</div>` : ''}
+        ${(a.variations && a.variations.length > 1) ? `<div class="small mt-2">Variasi alat: ${a.variations.map(v => `<span class="badge rounded-pill text-bg-light border me-1">${escP(v.label)}</span>`).join('')}</div>` : ''}
+        ${a.tip ? `<div class="small mt-2">💡 ${escP(a.tip)}</div>` : ''}
+        ${a.last ? `<div class="small text-secondary mt-2">Terakhir ${escP(a.last.date_label)}: ${escP(a.last.label)}</div>` : ''}
+        </div>
+        <button type="button" class="btn btn-pink w-100 mb-2" ${pickAttr}="${escP(a.name)}">Pilih Gerakan Ini</button>
+        <button type="button" class="btn btn-soft w-100" data-pick-back="${backKind}">&lsaquo; Kembali ke Daftar</button>`;
+    document.addEventListener('input', e => {
+        const inp = e.target.closest('[data-pick-search]'); if (!inp) return;
+        const q = inp.value.trim().toLowerCase();
+        inp.closest('.modal-body').querySelectorAll('[data-pick-item]').forEach(b => {
+            b.style.display = !q || b.textContent.toLowerCase().includes(q) ? '' : 'none';
+        });
+    });
+
     // --- Tambah Gerakan: pilih area otot, lalu pilih dari pustaka atau buat 1 gerakan baru dengan AI ---
     const ADD_AREAS = ['Bokong (Glutes)', 'Kaki & Paha', 'Dada (Chest)', 'Punggung (Back)', 'Lengan & Bahu', 'Perut & Pinggang', 'Seluruh Tubuh'];
     let addCtx = null;
@@ -820,11 +857,7 @@
             if (!addCtx || addCtx.area !== area) return;
             addCtx.shown = d.alternatives.map(a => a.name);
             addCtx.libraryByName = Object.fromEntries(d.alternatives.map(a => [a.name, a]));
-            let html = d.alternatives.length ? d.alternatives.map(a => `
-                <button type="button" class="btn btn-soft w-100 text-start mb-2" data-add-pick="${escP(a.name)}">
-                    <span class="fw-bold d-block">${escP(a.name)}</span>
-                    <span class="small text-secondary">${escP(a.sets_reps)}${a.target_kg > 0 ? ' &middot; ' + escP(a.target_kg) + ' kg' : ''} &middot; ${escP(a.equipment)}</span>${a.muscle ? `<span class="small d-block" style="color:var(--pink-dark)">\u{1F3AF} Melatih: ${escP(a.muscle)}</span>` : ''}${a.bench ? `<span class="small d-block text-secondary">🪑 Bench: ${escP(a.bench)}</span>` : ''}
-                </button>`).join('')
+            let html = d.alternatives.length ? pickSearchHtml() + d.alternatives.map(a => pickItemHtml(a, 'data-add-detail')).join('')
                 : '<div class="text-center text-secondary py-3">Semua gerakan pustaka untuk area ini sudah ada di sesi, atau alatnya belum tersedia.</div>';
             html += `<div class="mt-3"><div data-add-ai-list></div>
                 <button type="button" class="btn btn-pink w-100" data-add-ai>✨ Buatkan gerakan baru dengan AI</button>
@@ -835,6 +868,19 @@
         }
     }
     document.getElementById('addExerciseModal').addEventListener('click', async e => {
+        const backBtn = e.target.closest('[data-pick-back="add"]');
+        if (backBtn && addCtx?.listHtml) { document.getElementById('addExerciseBody').innerHTML = addCtx.listHtml; return; }
+        const det = e.target.closest('[data-add-detail]');
+        const detAi = e.target.closest('[data-add-detail-ai]');
+        if ((det || detAi) && addCtx) {
+            const a = detAi ? addCtx.aiByName[detAi.dataset.addDetailAi] : addCtx.libraryByName[det.dataset.addDetail];
+            if (!a) return;
+            const body = document.getElementById('addExerciseBody');
+            addCtx.listHtml = body.innerHTML;
+            body.innerHTML = pickDetailHtml(a, detAi ? 'data-add-pick-ai' : 'data-add-pick', 'add');
+            return;
+        }
+
         const chip = e.target.closest('[data-add-area]');
         if (chip && addCtx) { loadAddArea(chip.dataset.addArea); return; }
         const aiBtn = e.target.closest('[data-add-ai]');
@@ -848,7 +894,7 @@
                 addCtx.aiByName[a.name] = a;
                 addCtx.shown.push(a.name);
                 document.querySelector('#addExerciseBody [data-add-ai-list]').insertAdjacentHTML('afterbegin', `
-                <button type="button" class="btn btn-soft w-100 text-start mb-2" data-add-pick-ai="${escP(a.name)}">
+                <button type="button" class="btn btn-soft w-100 text-start mb-2" data-add-detail-ai="${escP(a.name)}" data-pick-item>
                     <span class="fw-bold d-block">${escP(a.name)} <span class="badge rounded-pill" style="background:var(--pink)">Baru dari AI</span></span>
                     <span class="small text-secondary">${escP(a.sets_reps)}${a.target_kg > 0 ? ' &middot; ' + escP(a.target_kg) + ' kg' : ''} &middot; ${escP(a.equipment)}</span>${a.muscle ? `<span class="small d-block" style="color:var(--pink-dark)">\u{1F3AF} Melatih: ${escP(a.muscle)}</span>` : ''}${a.bench ? `<span class="small d-block text-secondary">🪑 Bench: ${escP(a.bench)}</span>` : ''}
                 </button>`);
@@ -884,13 +930,10 @@
             if (!swapCtx) return;
             const cur = d.current;
             let html = cur ? `<div class="small text-secondary mb-1">Gerakan sekarang:</div><div class="ex-row mb-3"><div class="fw-bold">${escP(cur.name)}</div><div class="small">${escP(cur.sets_reps)} &middot; ${escP(cur.equipment)}</div>${cur.muscle ? `<div class="small" style="color:var(--pink-dark)">\u{1F3AF} Melatih: ${escP(cur.muscle)}</div>` : ''}</div><div class="small text-secondary mb-1">Pilih pengganti (otot yang sama, alat yang tersedia):</div>` : '';
-            html += d.alternatives.length ? d.alternatives.map(a => `
-                <button type="button" class="btn btn-soft w-100 text-start mb-2" data-swap-pick="${escP(a.name)}">
-                    <span class="fw-bold d-block">${escP(a.name)}</span>
-                    <span class="small text-secondary">${escP(a.sets_reps)}${a.target_kg > 0 ? ' &middot; ' + escP(a.target_kg) + ' kg' : ''} &middot; ${escP(a.equipment)}</span>${a.muscle ? `<span class="small d-block" style="color:var(--pink-dark)">\u{1F3AF} Melatih: ${escP(a.muscle)}</span>` : ''}${a.bench ? `<span class="small d-block text-secondary">🪑 Bench: ${escP(a.bench)}</span>` : ''}
-                </button>`).join('')
+            html += d.alternatives.length ? pickSearchHtml() + pickGroupsHtml(d.alternatives, 'data-swap-detail')
                 : '<div class="text-center text-secondary py-3">Belum ada gerakan alternatif lain untuk otot ini dengan alat yang tersedia.</div>';
             swapCtx.shown = [cur?.name, ...d.alternatives.map(a => a.name)].filter(Boolean);
+            swapCtx.libraryByName = Object.fromEntries(d.alternatives.map(a => [a.name, a]));
             swapCtx.aiByName = {};
             html += `<div class="mt-3"><div data-swap-ai-list></div>
                 <button type="button" class="btn btn-pink w-100" data-swap-ai>✨ Buatkan gerakan baru dengan AI</button>
@@ -901,6 +944,19 @@
         }
     }
     document.getElementById('swapExerciseBody').addEventListener('click', async e => {
+        const backBtn = e.target.closest('[data-pick-back="swap"]');
+        if (backBtn && swapCtx?.listHtml) { document.getElementById('swapExerciseBody').innerHTML = swapCtx.listHtml; return; }
+        const det = e.target.closest('[data-swap-detail]');
+        const detAi = e.target.closest('[data-swap-detail-ai]');
+        if ((det || detAi) && swapCtx) {
+            const a = detAi ? swapCtx.aiByName[detAi.dataset.swapDetailAi] : swapCtx.libraryByName[det.dataset.swapDetail];
+            if (!a) return;
+            const body = document.getElementById('swapExerciseBody');
+            swapCtx.listHtml = body.innerHTML;
+            body.innerHTML = pickDetailHtml(a, detAi ? 'data-swap-pick-ai' : 'data-swap-pick', 'swap');
+            return;
+        }
+
         const aiBtn = e.target.closest('[data-swap-ai]');
         if (aiBtn && swapCtx) {
             aiBtn.disabled = true;
@@ -912,7 +968,7 @@
                 (swapCtx.aiByName ??= {})[a.name] = a;
                 (swapCtx.shown ??= []).push(a.name);
                 document.querySelector('#swapExerciseBody [data-swap-ai-list]').insertAdjacentHTML('afterbegin', `
-                <button type="button" class="btn btn-soft w-100 text-start mb-2" data-swap-pick-ai="${escP(a.name)}">
+                <button type="button" class="btn btn-soft w-100 text-start mb-2" data-swap-detail-ai="${escP(a.name)}" data-pick-item>
                     <span class="fw-bold d-block">${escP(a.name)} <span class="badge rounded-pill" style="background:var(--pink)">Baru dari AI</span></span>
                     <span class="small text-secondary">${escP(a.sets_reps)}${a.target_kg > 0 ? ' &middot; ' + escP(a.target_kg) + ' kg' : ''} &middot; ${escP(a.equipment)}</span>${a.muscle ? `<span class="small d-block" style="color:var(--pink-dark)">\u{1F3AF} Melatih: ${escP(a.muscle)}</span>` : ''}${a.bench ? `<span class="small d-block text-secondary">🪑 Bench: ${escP(a.bench)}</span>` : ''}
                 </button>`);

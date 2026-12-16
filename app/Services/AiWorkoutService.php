@@ -549,11 +549,14 @@ class AiWorkoutService
                 if ($score === 0 && $libArea !== $area) {
                     continue;
                 }
+                $it['area'] = $libArea;
+                $it['match'] = $score >= 3 ? 'Sangat sesuai' : ($score >= 2 ? 'Sesuai' : 'Satu area');
                 $scored[] = ['score' => $score, 'sameArea' => $libArea === $area ? 1 : 0, 'order' => $order++, 'item' => $it];
             }
         }
         usort($scored, fn ($a, $b) => [$b['score'], $b['sameArea'], $a['order']] <=> [$a['score'], $a['sameArea'], $b['order']]);
-        $out = array_map(fn ($r) => $r['item'], $scored);
+        // Dibatasi 12 teratas agar daftar di modal tidak kepanjangan (keluhan Irgi 16 Des 2026).
+        $out = array_map(fn ($r) => $r['item'], array_slice($scored, 0, 12));
 
         $timed = [];
         foreach ($this->timedForArea($area) as $entry) {
@@ -1230,6 +1233,7 @@ class AiWorkoutService
             $lib[$area],
             fn ($it) => ! in_array($this->exerciseKey($it['name']), $excl, true)
         ));
+        $out = array_map(fn ($it) => $it + ['area' => $area], $out);
         // Pilihan manual berbasis waktu untuk area ini (pengecualian beralat, mis. Plank & Wall Sit),
         // ditampilkan PALING ATAS agar langsung terlihat (mis. Plank di area abs).
         $timed = [];
