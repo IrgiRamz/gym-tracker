@@ -59,21 +59,25 @@ class GowaWhatsappService
         }
         return Cache::remember('gowa_status', 120, function () {
             try {
-                $res = $this->http()->timeout(4)->get($this->url('/app/devices'));
+                // API GoWA berubah (ketahuan 16 Des 2026): endpoint lama /app/devices
+                // sudah 404, status per device kini di /devices/{id}/status.
+                $deviceId = config('services.gowa.device_id');
+                $res = $this->http()->timeout(4)->get($this->url('/devices/' . $deviceId . '/status'));
+                if ($res->successful()) {
+                    return (bool) $res->json('results.is_logged_in');
+                }
+                // Cadangan format lama: daftar device, aktif bila device kita ada dan jid terisi.
+                $res = $this->http()->timeout(4)->get($this->url('/devices'));
                 if (! $res->successful()) {
                     return false;
                 }
-                $results = $res->json('results');
+                $results = $res->json('results.data') ?? $res->json('results');
                 if (! is_array($results)) {
                     return false;
                 }
-                // Instance GoWA ini dipakai bersama: /app/devices mengembalikan device SEMUA tenant.
-                // Aktif hanya bila device KITA (GOWA_DEVICE_ID) ada di daftar DAN jid-nya terisi
-                // (jid kosong = device terdaftar tapi belum di-scan/link ke WhatsApp).
-                $deviceId = config('services.gowa.device_id');
                 foreach ($results as $d) {
-                    if (($d['device'] ?? null) === $deviceId) {
-                        return filled($d['jid'] ?? null);
+                    if (($d['id'] ?? $d['device'] ?? null) === $deviceId) {
+                        return ($d['state'] ?? null) === 'logged_in' || filled($d['jid'] ?? null);
                     }
                 }
                 return false;
