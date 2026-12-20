@@ -188,6 +188,12 @@
                     @if(filled($s->coach_note))
                         <div class="note">📝 {{ $s->coach_note }}</div>
                     @endif
+                    @if(filled($s->share_token))
+                        <a href="{{ route('progress.show', $s->share_token) }}" style="display:block;margin-top:10px">
+                            <img src="{{ route('progress.image', $s->share_token) }}" alt="Kartu progres {{ $s->scheduled_date->translatedFormat('d M Y') }}" loading="lazy" style="width:190px;max-width:100%;border-radius:14px;display:block;margin:0 auto;box-shadow:0 8px 22px rgba(23,32,52,.14)">
+                        </a>
+                        <a class="btn ghost" style="margin-top:10px;padding:11px" href="{{ route('progress.show', $s->share_token) }}">📸 Lihat Kartu &amp; Stiker Sesi Ini</a>
+                    @endif
                 </div>
             </details>
         @empty
