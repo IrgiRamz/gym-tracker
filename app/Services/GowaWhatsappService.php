@@ -172,6 +172,10 @@ class GowaWhatsappService
             $lines[] = url('/progress/' . $schedule->share_token);
         }
         $lines[] = '';
+        $lines[] = '👤 *Profil Progres Mu:*';
+        $lines[] = 'Lihat seluruh progres latihanmu kapan saja di sini:';
+        $lines[] = $client->profileUrl();
+        $lines[] = '';
         $lines[] = '_- Gym Tracker by Neil_';
 
         return implode("\n", $lines);

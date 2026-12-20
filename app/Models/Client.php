@@ -24,6 +24,59 @@ class Client extends Model
         return $this->archived_at !== null;
     }
 
+    /**
+     * Slug link profil publik: /profile/{nama}-{token}. Token acak 6 karakter
+     * dibuat sekali lalu tetap, supaya link tidak bisa ditebak dari nama saja.
+     */
+    public function profileSlug(): string
+    {
+        if (! $this->profile_token) {
+            do {
+                $token = strtolower(\Illuminate\Support\Str::random(6));
+            } while (static::where('profile_token', $token)->exists());
+            $this->forceFill(['profile_token' => $token])->saveQuietly();
+        }
+        return (\Illuminate\Support\Str::slug($this->name) ?: 'klien') . '-' . $this->profile_token;
+    }
+
+    public function profileUrl(): string
+    {
+        return url('/profile/' . $this->profileSlug());
+    }
+
+    /**
+     * Perkiraan kalori harian (Mifflin-St Jeor + faktor aktivitas), target
+     * disesuaikan goal. Null bila data dasar belum lengkap.
+     */
+    public function dailyCalories(): ?array
+    {
+        if (! $this->weight_kg || ! $this->height_cm || ! $this->age) {
+            return null;
+        }
+        $bmr = 10 * (float) $this->weight_kg + 6.25 * (float) $this->height_cm - 5 * (int) $this->age
+            + ($this->gender === 'Pria' ? 5 : -161);
+        $factor = match ($this->activity_level) {
+            'Baru Mulai / Santai' => 1.3,
+            'Sangat Aktif' => 1.55,
+            default => 1.42,
+        };
+        $tdee = $bmr * $factor;
+        $goal = (string) $this->goal;
+        $target = match (true) {
+            str_contains($goal, 'Turun') => max($bmr, $tdee - 400),
+            str_contains($goal, 'Naik Massa') => $tdee + 300,
+            str_contains($goal, 'Lari') => $tdee + 150,
+            default => $tdee,
+        };
+        $round = fn ($v) => (int) (round($v / 10) * 10);
+        return [
+            'bmr' => $round($bmr),
+            'tdee' => $round($tdee),
+            'target_min' => $round($target - 50),
+            'target_max' => $round($target + 50),
+        ];
+    }
+
     /** Fokus tubuh sebagai teks, mis. "Bokong (Glutes), Punggung (Back)". */
     public function focusText(): string
     {

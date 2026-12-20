@@ -68,6 +68,7 @@
                 <button class="btn btn-soft btn-sm" data-bs-toggle="modal" data-bs-target="#weightModal" data-id="{{ $c->id }}" data-name="{{ $c->name }}" data-weight="{{ $c->weight_kg + 0 }}" data-logs="{{ json_encode($c->weightLogs->map(fn ($l) => ['d' => $l->recorded_at->format('d M Y'), 'w' => $l->weight_kg + 0])->values()) }}"><i class="bi bi-speedometer2"></i> BB</button>
                 <button class="btn btn-soft btn-sm" data-bs-toggle="modal" data-bs-target="#measureModal" data-id="{{ $c->id }}" data-name="{{ $c->name }}"><i class="bi bi-rulers"></i> Ukur</button>
                 <button class="btn btn-soft btn-sm" data-bs-toggle="modal" data-bs-target="#sessionModal" data-id="{{ $c->id }}" data-name="{{ $c->name }}"><i class="bi bi-plus-circle"></i> Paket</button>
+                <button type="button" class="btn btn-soft btn-sm copy-profile" data-url="{{ $c->profileUrl() }}" data-name="{{ $c->name }}"><i class="bi bi-link-45deg"></i> Link Profil</button>
             </div>
             <div class="d-flex flex-wrap gap-2 mt-2">
                 <button type="button" class="btn btn-soft btn-sm flex-fill" title="Edit data klien" data-bs-toggle="modal" data-bs-target="#editModal"
@@ -1164,5 +1165,16 @@
         new bootstrap.Modal('#wizardModal').show();
     @endif
 })();
+
+    document.addEventListener('click', async (e) => {
+        const btn = e.target.closest('.copy-profile');
+        if (!btn) return;
+        try {
+            await navigator.clipboard.writeText(btn.dataset.url);
+            toast('Link profil ' + btn.dataset.name + ' tersalin, tinggal tempel ke WA kliennya ✨');
+        } catch (err) {
+            prompt('Salin link profil ini:', btn.dataset.url);
+        }
+    });
 </script>
 @endpush

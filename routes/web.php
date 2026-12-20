@@ -6,11 +6,13 @@ use App\Http\Controllers\ClientMeasurementController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\EquipmentController;
 use App\Http\Controllers\ExerciseMediaController;
+use App\Http\Controllers\PublicProfileController;
 use App\Http\Controllers\PublicProgressController;
 use App\Http\Controllers\ScheduleController;
 use Illuminate\Support\Facades\Route;
 
 // Publik: kartu progres yang dibagikan ke klien (tanpa login)
+Route::get('/profile/{slug}', [PublicProfileController::class, 'show'])->name('profile.show');
 Route::get('/progress/{token}', [PublicProgressController::class, 'show'])->name('progress.show');
 Route::get('/progress/{token}/gambar', [PublicProgressController::class, 'image'])->name('progress.image');
 Route::get('/progress/{token}/kelulusan', [PublicProgressController::class, 'graduation'])->name('progress.graduation');
