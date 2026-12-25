@@ -114,7 +114,6 @@ class MonthlyReportService
             ['Total sesi selesai', $d['total_sessions'] . ' sesi'],
             ['Klien yang latihan', $d['total_clients'] . ' orang'],
             ['Total waktu mengajar', $jam . ' jam'],
-            ['Sesi trial', $d['trial_sessions'] . ' sesi'],
             ['Klien baru bulan ini', $d['new_clients'] . ' orang'],
         ];
         foreach ($rows as [$label, $value]) {
