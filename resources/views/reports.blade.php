@@ -67,7 +67,7 @@
         <button class="btn btn-pink w-100"><i class="bi bi-plus-lg"></i> Tambah Penerima</button>
     </form>
     <form method="POST" action="{{ route('laporan.kirim') }}" class="mt-2"
-          data-confirm="Laporan {{ $data['label'] }} akan dikirim sekarang ke semua penerima aktif." data-confirm-title="Kirim laporan sekarang?">
+          data-confirm="Laporan {{ $data['label'] }} akan dikirim sekarang ke semua penerima aktif." data-confirm-title="Kirim laporan sekarang?" data-confirm-yes="Ya, kirim" data-confirm-icon="📊" data-confirm-danger="0">
         @csrf
         <input type="hidden" name="bulan" value="{{ $period }}">
         <button class="btn btn-soft w-100"><i class="bi bi-whatsapp"></i> Kirim Laporan Bulan Ini Sekarang</button>

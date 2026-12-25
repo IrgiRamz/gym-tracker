@@ -48,7 +48,7 @@
                     @endif
                 </div>
                 <button type="button" class="btn btn-soft btn-sm" title="Ubah ketersediaan" data-toggle-btn data-url="{{ route('alat.toggle', $eq) }}"><i class="bi {{ $eq->is_available ? 'bi-toggle-on' : 'bi-toggle-off' }}" data-eq-icon></i></button>
-                <form method="POST" action="{{ route('alat.sembunyi', $eq) }}" data-confirm="{{ $eq->name }} akan dimatikan: tidak tampil di daftar ini dan tidak dipakai program AI. Bisa ditampilkan lagi kapan saja dari bagian Alat yang Dimatikan di bawah." data-confirm-title="Matikan alat ini?">@csrf @method('PATCH')
+                <form method="POST" action="{{ route('alat.sembunyi', $eq) }}" data-confirm="{{ $eq->name }} akan dimatikan: tidak tampil di daftar ini dan tidak dipakai program AI. Bisa ditampilkan lagi kapan saja dari bagian Alat yang Dimatikan di bawah." data-confirm-title="Matikan alat ini?" data-confirm-yes="Ya, matikan" data-confirm-icon="🙈" data-confirm-danger="0">@csrf @method('PATCH')
                     <button class="btn btn-soft btn-sm" title="Matikan alat (tidak tampil)"><i class="bi bi-eye-slash"></i></button>
                 </form>
                 <form method="POST" action="{{ route('alat.foto', $eq) }}" enctype="multipart/form-data">@csrf @method('PATCH')

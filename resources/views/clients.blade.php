@@ -93,7 +93,7 @@
                             <button class="btn btn-pink btn-sm flex-fill"><i class="bi bi-person-check"></i> Jadikan Klien Tetap</button>
                         </form>
                     @endif
-                    <form method="POST" action="{{ route('klien.archive', $c) }}" class="flex-fill d-flex" data-confirm="{{ $c->name }} akan dipindahkan ke Arsip. Jadwal baru tidak bisa dibuat sampai dikeluarkan lagi." data-confirm-title="Arsipkan klien ini?">@csrf
+                    <form method="POST" action="{{ route('klien.archive', $c) }}" class="flex-fill d-flex" data-confirm="{{ $c->name }} akan dipindahkan ke Arsip. Jadwal baru tidak bisa dibuat sampai dikeluarkan lagi." data-confirm-title="Arsipkan klien ini?" data-confirm-yes="Ya, arsipkan" data-confirm-icon="📦" data-confirm-danger="0">@csrf
                         <button class="btn btn-soft btn-sm flex-fill"><i class="bi bi-archive"></i> Arsipkan</button>
                     </form>
                 @endif

@@ -66,7 +66,9 @@
         e.preventDefault();
         const ok = await confirmModal({
             title: f.dataset.confirmTitle || 'Yakin?', text: f.dataset.confirm,
-            yes: f.dataset.confirmYes || 'Ya, hapus', icon: '🗑️', danger: true,
+            yes: f.dataset.confirmYes || 'Ya, hapus',
+            icon: f.dataset.confirmIcon || '🗑️',
+            danger: f.dataset.confirmDanger !== '0',
         });
         if (ok) {
             f.dataset.confirmed = '1';
