@@ -62,7 +62,9 @@ class MonthlyReportService
     {
         $data = $this->data($period);
         $pdf = $this->pdf($data);
-        $caption = "Selamat malam Bapak/Ibu, mohon izin menyampaikan laporan bulanan personal training "
+        $hour = (int) now('Asia/Jakarta')->format('H');
+        $salam = $hour < 11 ? 'Selamat pagi' : ($hour < 15 ? 'Selamat siang' : ($hour < 19 ? 'Selamat sore' : 'Selamat malam'));
+        $caption = "{$salam} Bapak/Ibu, mohon izin menyampaikan laporan bulanan personal training "
             . "untuk periode {$data['label']}.\n\n"
             . "Pada bulan ini tercatat {$data['total_sessions']} sesi latihan dari {$data['total_clients']} klien. "
             . "Rincian lengkapnya terlampir dalam file PDF berikut.\n\n"
