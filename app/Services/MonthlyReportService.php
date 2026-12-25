@@ -64,12 +64,12 @@ class MonthlyReportService
         $pdf = $this->pdf($data);
         $hour = (int) now('Asia/Jakarta')->format('H');
         $salam = $hour < 11 ? 'Selamat pagi' : ($hour < 15 ? 'Selamat siang' : ($hour < 19 ? 'Selamat sore' : 'Selamat malam'));
-        $caption = "{$salam} Bapak/Ibu, mohon izin menyampaikan laporan bulanan personal training "
+        $caption = "{$salam}, mohon izin menyampaikan laporan bulanan personal training "
             . "untuk periode {$data['label']}.\n\n"
             . "Pada bulan ini tercatat {$data['total_sessions']} sesi latihan dari {$data['total_clients']} klien. "
             . "Rincian lengkapnya terlampir dalam file PDF berikut.\n\n"
-            . "Terima kasih atas perhatian Bapak/Ibu.\n\n"
-            . "Hormat saya,\nCoach Neil\n_- GYM Tracker by Coach Neil_";
+            . "Terima kasih atas perhatiannya.\n\n"
+            . "Hormat saya,\nCoach Neil";
 
         $results = [];
         foreach (ReportRecipient::where('is_active', true)->get() as $r) {
