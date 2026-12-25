@@ -398,14 +398,70 @@
             </div>`;
     }
 
+    // Draf sesi live disimpan otomatis di HP ini per jadwal: tataan gerakan dari
+    // modal rencana + input repetisi/beban per set + gerakan dilewati + catatan.
+    // Refresh kepencet di tengah ngajar tidak lagi mengembalikan sesi ke setelan
+    // program awal. Draf hanya dipakai untuk sesi yang sama (started_at sama),
+    // terhapus begitu sesi selesai atau dibatalkan.
+    const liveStore = {
+        key: id => 'gymLiveDraft:' + id,
+        load(id) { try { const raw = localStorage.getItem(this.key(id)); return raw ? JSON.parse(raw) : null; } catch (e) { return null; } },
+        save() {
+            if (!live) return;
+            try {
+                const cards = [...document.querySelectorAll('#liveExercises .ex-row')].map(r => ({
+                    skipped: r.classList.contains('ex-skipped'),
+                    detail: [...r.querySelectorAll('.set-row')].map(sr => ({
+                        reps: sr.querySelector('.set-reps').value,
+                        kg: sr.querySelector('.set-kg').value,
+                    })),
+                }));
+                localStorage.setItem(this.key(live.id), JSON.stringify({
+                    started_at: live.started_at, planned: !!live.planned,
+                    exercises: live.exercises, cards,
+                    note: document.getElementById('liveNote').value,
+                }));
+            } catch (e) {}
+        },
+        clear(id) { try { localStorage.removeItem(this.key(id)); } catch (e) {} },
+    };
+    // Simpan setiap perubahan di panel live (input, tambah/hapus set, lewati,
+    // variasi, ganti/tambah gerakan) sesaat setelah handler aslinya jalan.
+    document.getElementById('liveExercises').addEventListener('input', () => liveStore.save());
+    document.getElementById('liveExercises').addEventListener('click', () => setTimeout(() => liveStore.save(), 0));
+    document.getElementById('liveNote').addEventListener('input', () => liveStore.save());
+
     function openLive(s) {
         s.exercises = (s.exercises || []).map(x => ({ ...x, in_program: true }));
+        const draft = liveStore.load(s.id);
+        const restored = draft && draft.started_at === s.started_at && Array.isArray(draft.exercises) && draft.exercises.length;
+        if (restored) {
+            s.exercises = draft.exercises;
+            s.planned = !!draft.planned;
+        }
         live = s;
         document.getElementById('liveClient').textContent = s.client_name;
         document.getElementById('liveProgram').textContent = s.program_label || 'Latihan bebas';
-        document.getElementById('liveNote').value = '';
+        document.getElementById('liveNote').value = restored ? (draft.note || '') : '';
         document.getElementById('liveExercises').innerHTML = (s.exercises.length ? s.exercises : []).map((x, i) => exCardHtml(x, i)).join('') || '<div class="text-secondary text-center py-3">Jadwal ini belum punya program gerakan.</div>';
+        if (restored && Array.isArray(draft.cards)) {
+            document.querySelectorAll('#liveExercises .ex-row').forEach((card, i) => {
+                const saved = draft.cards[i];
+                if (!saved) return;
+                if (Array.isArray(saved.detail) && saved.detail.length) {
+                    card.querySelector('.set-rows').innerHTML = saved.detail
+                        .map(d => setRowHtml(d.reps ?? '', d.kg ?? 0, card.dataset.timed === '1')).join('');
+                }
+                if (saved.skipped) {
+                    card.classList.add('ex-skipped');
+                    card.querySelectorAll('input').forEach(inp => inp.disabled = true);
+                    const sk = card.querySelector('.skip-ex-btn');
+                    if (sk) sk.innerHTML = '<i class="bi bi-arrow-counterclockwise"></i> Batal Lewati (gerakan tidak disimpan)';
+                }
+            });
+        }
         panel.querySelectorAll('.ex-row').forEach(renumberSets);
+        liveStore.save();
         panel.classList.add('show');
         document.body.style.overflow = 'hidden';
         let start = new Date(s.started_at).getTime();
@@ -1019,6 +1075,7 @@
             const res = await api(`/jadwal/${live.id}/selesai`, 'POST', { performance, coach_note: document.getElementById('liveNote').value });
             const cl = CLIENTS.find(x => x.id == res.schedule.client_id);
             if (cl) { cl.remaining = res.schedule.client_remaining; if (cl.booked > 0) cl.booked--; }
+            liveStore.clear(live.id);
             clearInterval(timer); live = null; closeLive(); showBanner();
             toast(res.message, res.wa_sent ? 'success' : 'warning');
             await load();
@@ -1051,6 +1108,7 @@
             // Sesi sudah tidak ada di server (sudah selesai/dihapus): panel tetap ditutup supaya tidak nyangkut.
             toast('Sesi ini sudah tidak tercatat di server, panel ditutup ya 🌸');
         }
+        liveStore.clear(live.id);
         clearInterval(timer); live = null; closeLive(); showBanner();
         await load();
     };
