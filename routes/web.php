@@ -7,6 +7,7 @@ use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\EquipmentController;
 use App\Http\Controllers\ExerciseMediaController;
 use App\Http\Controllers\PublicProfileController;
+use App\Http\Controllers\ReportController;
 use App\Http\Controllers\PublicProgressController;
 use App\Http\Controllers\ScheduleController;
 use Illuminate\Support\Facades\Route;
@@ -54,6 +55,13 @@ Route::middleware('auth')->group(function () {
     Route::post('/gerakan/generate-area', [ClientController::class, 'areaGenerate'])->name('gerakan.generateArea');
     Route::post('/gerakan/alternatif-nama', [ClientController::class, 'nameAlternatives'])->name('gerakan.alternatifNama');
     Route::patch('/program/{program}/gerakan/{index}', [ClientController::class, 'swapExercise'])->name('program.ganti');
+
+    Route::get('/laporan', [ReportController::class, 'index'])->name('laporan.index');
+    Route::get('/laporan/pdf', [ReportController::class, 'pdf'])->name('laporan.pdf');
+    Route::post('/laporan/kirim', [ReportController::class, 'send'])->name('laporan.kirim');
+    Route::post('/laporan/penerima', [ReportController::class, 'storeRecipient'])->name('laporan.penerima.store');
+    Route::post('/laporan/penerima/{recipient}/toggle', [ReportController::class, 'toggleRecipient'])->name('laporan.penerima.toggle');
+    Route::delete('/laporan/penerima/{recipient}', [ReportController::class, 'destroyRecipient'])->name('laporan.penerima.destroy');
 
     Route::get('/alat', [EquipmentController::class, 'index'])->name('alat.index');
     Route::post('/alat', [EquipmentController::class, 'store'])->name('alat.store');

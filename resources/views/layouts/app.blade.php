@@ -68,6 +68,7 @@
         <a href="{{ route('kalender') }}" data-nav="kalender" class="{{ request()->routeIs('kalender') ? 'active' : '' }}"><i class="bi bi-calendar-heart"></i>Kalender</a>
         <a href="{{ route('klien.index') }}" data-nav="klien" class="{{ request()->routeIs('klien.*') ? 'active' : '' }}"><i class="bi bi-people-fill"></i>Klien</a>
         <a href="{{ route('alat.index') }}" data-nav="alat" class="{{ request()->routeIs('alat.*') ? 'active' : '' }}"><i class="bi bi-trophy-fill"></i>Alat Gym</a>
+        <a href="{{ route('laporan.index') }}" data-nav="laporan" class="{{ request()->routeIs('laporan.*') ? 'active' : '' }}"><i class="bi bi-file-earmark-bar-graph"></i>Laporan</a>
     </nav>
 </div>
 

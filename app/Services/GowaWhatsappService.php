@@ -119,6 +119,33 @@ class GowaWhatsappService
         }
     }
 
+    /**
+     * Kirim dokumen (mis. PDF laporan bulanan) lewat /send/file multipart.
+     * Mengembalikan [berhasil, pesan]. Tidak pernah melempar exception.
+     */
+    public function sendDocument(string $phone, string $contents, string $fileName, string $caption = ''): array
+    {
+        if (! $this->configured()) {
+            return [false, 'GoWA belum terkonfigurasi'];
+        }
+        try {
+            $res = $this->http()->timeout(30)
+                ->attach('file', $contents, $fileName)
+                ->post($this->url('/send/file'), [
+                    'phone' => $this->normalizePhone($phone) . '@s.whatsapp.net',
+                    'caption' => $caption,
+                ]);
+            if (! $res->successful()) {
+                Log::warning('GoWA gagal kirim dokumen', ['status' => $res->status(), 'body' => $res->body()]);
+                return [false, 'GoWA menolak (' . $res->status() . '): ' . mb_substr((string) $res->json('message'), 0, 120)];
+            }
+            return [true, 'terkirim'];
+        } catch (Throwable $e) {
+            Log::warning('GoWA error kirim dokumen: ' . $e->getMessage());
+            return [false, $e->getMessage()];
+        }
+    }
+
     /** Susun pesan laporan sesi latihan. */
     public function buildSessionReport(Schedule $schedule): string
     {
