@@ -62,9 +62,12 @@ class MonthlyReportService
     {
         $data = $this->data($period);
         $pdf = $this->pdf($data);
-        $caption = "Halo, berikut laporan bulanan personal training bulan {$data['label']}.\n"
-            . "Total {$data['total_sessions']} sesi dari {$data['total_clients']} klien. "
-            . "Detailnya ada di file PDF terlampir ya.\n\n_- GYM Tracker by Coach Neil_";
+        $caption = "Selamat malam Bapak/Ibu, mohon izin menyampaikan laporan bulanan personal training "
+            . "untuk periode {$data['label']}.\n\n"
+            . "Pada bulan ini tercatat {$data['total_sessions']} sesi latihan dari {$data['total_clients']} klien. "
+            . "Rincian lengkapnya terlampir dalam file PDF berikut.\n\n"
+            . "Terima kasih atas perhatian Bapak/Ibu.\n\n"
+            . "Hormat saya,\nCoach Neil\n_- GYM Tracker by Coach Neil_";
 
         $results = [];
         foreach (ReportRecipient::where('is_active', true)->get() as $r) {
