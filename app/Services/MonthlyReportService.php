@@ -111,8 +111,6 @@ class MonthlyReportService
             $y = 792;
         };
 
-        $text('GYM Tracker by Coach Neil', 11, true, $gray);
-        $y -= 10;
         $text('Laporan Bulanan Personal Training', 20, true);
         $y -= 4;
         $text('Periode: ' . $d['label'] . (! empty($d['includes_november']) ? ' (termasuk sesi November 2026)' : ''), 12, false, $gray);
