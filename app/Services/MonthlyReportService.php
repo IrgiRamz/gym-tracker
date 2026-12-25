@@ -22,6 +22,12 @@ class MonthlyReportService
     {
         $start = Carbon::createFromFormat('Y-m', $period)->startOfMonth();
         $end = $start->copy()->endOfMonth();
+        // Khusus Desember 2026: Neil baru mulai November dan gaji pertamanya
+        // akhir Desember, jadi sesi November ikut masuk laporan Desember ini saja.
+        $includesNovember = $period === '2026-12';
+        if ($includesNovember) {
+            $start = Carbon::create(2026, 11, 1)->startOfDay();
+        }
 
         $done = Schedule::with('client')
             ->where('status', 'completed')
@@ -42,7 +48,8 @@ class MonthlyReportService
 
         return [
             'period' => $period,
-            'label' => $start->translatedFormat('F Y'),
+            'label' => Carbon::createFromFormat('Y-m', $period)->translatedFormat('F Y'),
+            'includes_november' => $includesNovember,
             'total_sessions' => $done->count(),
             'total_clients' => $perClient->count(),
             'total_minutes' => (int) $done->sum('duration_minutes'),
@@ -108,7 +115,7 @@ class MonthlyReportService
         $y -= 10;
         $text('Laporan Bulanan Personal Training', 20, true);
         $y -= 4;
-        $text('Periode: ' . $d['label'], 12, false, $gray);
+        $text('Periode: ' . $d['label'] . (! empty($d['includes_november']) ? ' (termasuk sesi November 2026)' : ''), 12, false, $gray);
         $y -= 2;
         $line(48, 547, 1.6);
         $y -= 16;

@@ -11,7 +11,7 @@
 </form>
 
 <div class="soft-card mb-3">
-    <div class="fw-bold mb-2">Ringkasan {{ $data['label'] }}</div>
+    <div class="fw-bold mb-2">Ringkasan {{ $data['label'] }}@if(!empty($data['includes_november'])) <span class="small text-secondary fw-normal">(termasuk sesi November 2026)</span>@endif</div>
     <div class="row text-center g-2">
         <div class="col-4"><div class="stat"><b>{{ $data['total_sessions'] }}</b><span>Total sesi</span></div></div>
         <div class="col-4"><div class="stat"><b>{{ $data['total_clients'] }}</b><span>Klien latihan</span></div></div>
