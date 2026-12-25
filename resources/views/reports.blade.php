@@ -27,7 +27,7 @@
         <div class="d-flex justify-content-between align-items-center py-2 border-bottom">
             <div>
                 <div class="fw-bold">{{ $c['name'] }}@if($c['is_trial']) <span class="badge rounded-pill" style="background:var(--pink)">trial</span>@endif</div>
-                <div class="small text-secondary">Terakhir {{ $c['last'] ? \Carbon\Carbon::parse($c['last'])->translatedFormat('d M Y') : '-' }} · sisa paket {{ $c['remaining'] === null ? '-' : $c['remaining'] . 'x' }}</div>
+                <div class="small text-secondary">Terakhir {{ $c['last'] ? \Carbon\Carbon::parse($c['last'])->translatedFormat('d M Y') : '-' }} · sisa paket {{ $c['remaining'] === null ? '-' : $c['remaining'] }}</div>
             </div>
             <div class="text-end">
                 <div class="fw-bold">{{ $c['sessions'] }} sesi</div>

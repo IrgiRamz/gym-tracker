@@ -164,7 +164,7 @@ class MonthlyReportService
             }
             $last = $c['last'] ? Carbon::parse($c['last'])->translatedFormat('d M Y') : '-';
             $vals = [$name, (string) $c['sessions'], (string) $c['minutes'],
-                $c['remaining'] === null ? '-' : $c['remaining'] . 'x', $last];
+                $c['remaining'] === null ? '-' : (string) $c['remaining'], $last];
             foreach ($vals as $i => $v) {
                 $ops[] = ['text', $v, 10, false, $black, $cols[$i] + 7, $y];
             }
