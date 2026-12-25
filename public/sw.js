@@ -1,5 +1,5 @@
 /*
- * Service Worker - Gym Tracker by Neil
+ * Service Worker - GYM Tracker by Coach Neil
  * - Aset statis (CSS, JS, font, ikon, CDN): stale-while-revalidate (cepat, tetap segar).
  * - Halaman dinamis, JSON (/jadwal, /wa-status, dll.), dan semua POST/PATCH/DELETE:
  *   TIDAK di-cache. Selalu ke jaringan supaya data jadwal/sesi akurat.

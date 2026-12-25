@@ -26,7 +26,7 @@ use App\Models\Schedule;
  *
  * Tipografi memakai Plus Jakarta Sans (font aplikasi) dari resources/fonts;
  * bila berkasnya hilang, jatuh ke DejaVu Sans bawaan server. "Logo" Neil
- * sementara tipografis (teks GYM TRACKER by Neil) sampai ada berkas logo.
+ * sementara tipografis (teks GYM Tracker by Coach Neil) sampai ada berkas logo.
  */
 class CardImageService
 {
@@ -76,7 +76,7 @@ class CardImageService
         // ===== Header: brand tipografis + tanggal =====
         $brand = 'GYM TRACKER';
         $bw = $this->text($im, 36, $x, 118, $ink, 'xbold', $brand);
-        $this->text($im, 36, $x + $bw + 14, 118, $accent, 'semibold', 'by Neil');
+        $this->text($im, 36, $x + $bw + 14, 118, $accent, 'semibold', 'by Coach Neil');
         $this->text($im, 26, self::W - $x, 118, $muted, 'regular', $schedule->scheduled_date->translatedFormat('d F Y'), 'right');
         imagefilledrectangle($im, $x, 146, self::W - $x, 153, $accent);
 
@@ -249,7 +249,7 @@ class CardImageService
         $fy = self::FOOTER_Y;
         imagefilledrectangle($im, $x, $fy, self::W - $x, $fy + 2, $faint);
         $this->text($im, 27, self::W / 2, $fy + 58, $ink, 'bold', 'Personal Trainer: Coach Neil', 'center');
-        $this->text($im, 21, self::W / 2, $fy + 96, $muted, 'regular', 'Gym Tracker by Neil', 'center');
+        $this->text($im, 21, self::W / 2, $fy + 96, $muted, 'regular', 'GYM Tracker by Coach Neil', 'center');
 
         ob_start();
         imagepng($im);
@@ -316,7 +316,7 @@ class CardImageService
 
         // ===== Header brand =====
         $bw = $this->text($im, 36, $x, 118, $ink, 'xbold', 'GYM TRACKER');
-        $this->text($im, 36, $x + $bw + 14, 118, $accent, 'semibold', 'by Neil');
+        $this->text($im, 36, $x + $bw + 14, 118, $accent, 'semibold', 'by Coach Neil');
         $this->text($im, 26, self::W - $x, 118, $muted, 'regular', $schedule->scheduled_date->translatedFormat('d F Y'), 'right');
         imagefilledrectangle($im, $x, 146, self::W - $x, 153, $accent);
 
@@ -497,7 +497,7 @@ class CardImageService
         $fy = self::FOOTER_Y;
         imagefilledrectangle($im, $x, $fy, self::W - $x, $fy + 1, $faint);
         $this->text($im, 27, self::W / 2, $fy + 58, $ink, 'bold', 'Personal Trainer: Coach Neil', 'center');
-        $this->text($im, 21, self::W / 2, $fy + 96, $muted, 'regular', 'Gym Tracker by Neil', 'center');
+        $this->text($im, 21, self::W / 2, $fy + 96, $muted, 'regular', 'GYM Tracker by Coach Neil', 'center');
 
         ob_start();
         imagepng($im);
@@ -595,7 +595,7 @@ class CardImageService
     private function overlayHeader($im, \Closure $t, $col, Schedule $schedule, int $W, int $x): void
     {
         $bw = $t(34, $x, 86, 'xbold', 'GYM TRACKER');
-        $t(34, $x + $bw + 12, 86, 'semibold', 'by Neil');
+        $t(34, $x + $bw + 12, 86, 'semibold', 'by Coach Neil');
         $t(26, $W - $x, 86, 'regular', $schedule->scheduled_date->translatedFormat('d F Y'), 'right');
         imagefilledrectangle($im, $x, 112, $W - $x, 117, $col);
     }
@@ -643,7 +643,7 @@ class CardImageService
 
         // Kepala brand
         $bw = $t(36, $x, 118, 'xbold', 'GYM TRACKER');
-        $this->text($im, 36, $x + $bw + 14, 118, $accent, 'semibold', 'by Neil');
+        $this->text($im, 36, $x + $bw + 14, 118, $accent, 'semibold', 'by Coach Neil');
         $t(26, $W - $x, 118, 'regular', $schedule->scheduled_date->translatedFormat('d F Y'), 'right');
         imagefilledrectangle($im, $x, 146, $W - $x, 153, $accent);
 
@@ -801,7 +801,7 @@ class CardImageService
 
         // Footer
         $t(28, $W / 2, self::FOOTER_Y + 66, 'bold', 'Personal Trainer: Coach Neil', 'center');
-        $t(24, $W / 2, self::FOOTER_Y + 108, 'regular', 'Gym Tracker by Neil', 'center');
+        $t(24, $W / 2, self::FOOTER_Y + 108, 'regular', 'GYM Tracker by Coach Neil', 'center');
 
         return $this->pngOut($im);
     }
@@ -921,7 +921,7 @@ class CardImageService
         $t = $this->overlayText($im, $col, $shadow);
 
         $bw = $t(30, $x, 82, 'xbold', 'GYM TRACKER');
-        $t(30, $x + $bw + 10, 82, 'semibold', 'by Neil');
+        $t(30, $x + $bw + 10, 82, 'semibold', 'by Coach Neil');
         $t(24, $W - $x, 82, 'regular', $schedule->scheduled_date->translatedFormat('d F Y'), 'right');
         imagefilledrectangle($im, $x, 102, $W - $x, 106, $col);
 

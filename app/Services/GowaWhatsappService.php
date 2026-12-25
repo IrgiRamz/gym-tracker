@@ -203,7 +203,7 @@ class GowaWhatsappService
         $lines[] = 'Lihat seluruh progres latihanmu kapan saja di sini:';
         $lines[] = $client->profileUrl();
         $lines[] = '';
-        $lines[] = '_- Gym Tracker by Neil_';
+        $lines[] = '_- GYM Tracker by Coach Neil_';
 
         return implode("\n", $lines);
     }

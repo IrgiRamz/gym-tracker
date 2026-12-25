@@ -1,5 +1,5 @@
 /*
- * Script global Gym Tracker by Neil.
+ * Script global GYM Tracker by Coach Neil.
  * Dimuat SEKALI di <head> (Turbo tidak menjalankan ulang script head),
  * jadi semua listener level document/window di sini tidak akan terduplikasi
  * saat berpindah halaman. Script tiap halaman (di body) dijalankan ulang oleh

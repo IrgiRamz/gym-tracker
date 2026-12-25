@@ -13,7 +13,7 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
     <meta name="apple-mobile-web-app-title" content="Gym Tracker">
-    <title>Masuk - Gym Tracker by Neil</title>
+    <title>Masuk - GYM Tracker by Coach Neil</title>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
@@ -24,7 +24,7 @@
     <div class="login-card">
         <div class="text-center mb-4">
             <div class="brand-icon mx-auto mb-3" style="width:64px;height:64px;font-size:1.9rem;border-radius:20px"><i class="bi bi-heart-pulse-fill"></i></div>
-            <h1 class="h4 fw-bold mb-1">Gym Tracker by Neil</h1>
+            <h1 class="h4 fw-bold mb-1">GYM Tracker by Coach Neil</h1>
             <p class="text-secondary small mb-0">Halo, Coach! Yuk masuk dan mulai sesi latihan hari ini 💖</p>
         </div>
 

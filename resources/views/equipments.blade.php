@@ -1,5 +1,5 @@
 @extends('layouts.app')
-@section('title', 'Alat Gym - Gym Tracker by Neil')
+@section('title', 'Alat Gym - GYM Tracker by Coach Neil')
 
 @section('content')
 <div class="page-title">Alat Gym 🏋️‍♀️</div>

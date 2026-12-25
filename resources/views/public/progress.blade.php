@@ -4,7 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="robots" content="noindex, nofollow">
-    <title>Kartu Progres {{ $client->name }} - Gym Tracker by Neil</title>
+    <title>Kartu Progres {{ $client->name }} - GYM Tracker by Coach Neil</title>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
     <style>
         :root { --accent: #db2777; --accent-dark: #be185d; --soft: #fdf2f8; --ink: #172034; --muted: #71809a; }

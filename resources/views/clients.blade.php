@@ -1,5 +1,5 @@
 @extends('layouts.app')
-@section('title', 'Klien - Gym Tracker by Neil')
+@section('title', 'Klien - GYM Tracker by Coach Neil')
 
 @section('content')
 @php

@@ -64,7 +64,7 @@ class MonthlyReportService
         $pdf = $this->pdf($data);
         $caption = "Halo, berikut laporan bulanan personal training bulan {$data['label']}.\n"
             . "Total {$data['total_sessions']} sesi dari {$data['total_clients']} klien. "
-            . "Detailnya ada di file PDF terlampir ya.\n\n_- Gym Tracker by Neil_";
+            . "Detailnya ada di file PDF terlampir ya.\n\n_- GYM Tracker by Coach Neil_";
 
         $results = [];
         foreach (ReportRecipient::where('is_active', true)->get() as $r) {
@@ -99,7 +99,7 @@ class MonthlyReportService
             $y = 792;
         };
 
-        $text('GYM TRACKER by Neil', 11, true, $gray);
+        $text('GYM Tracker by Coach Neil', 11, true, $gray);
         $y -= 10;
         $text('Laporan Bulanan Personal Training', 20, true);
         $y -= 4;
@@ -178,7 +178,7 @@ class MonthlyReportService
             $ops[] = ['line', $cx, $tableTop, $cx, $y + 15, 0.7, [0, 0, 0]];
         }
         $y -= 16;
-        $text('Dibuat otomatis oleh Gym Tracker by Neil, ' . now()->translatedFormat('d F Y') . '.', 9, false, $gray);
+        $text('Dibuat otomatis oleh GYM Tracker by Coach Neil, ' . now()->translatedFormat('d F Y') . '.', 9, false, $gray);
         $pages[] = $ops;
 
         return $this->buildPdf($pages);

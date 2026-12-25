@@ -1,5 +1,5 @@
 @extends('layouts.app')
-@section('title', 'Kalender - Gym Tracker by Neil')
+@section('title', 'Kalender - GYM Tracker by Coach Neil')
 
 @section('content')
 <div class="cal-head">

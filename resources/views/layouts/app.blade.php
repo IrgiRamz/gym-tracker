@@ -6,7 +6,7 @@
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <meta name="theme-color" content="#ec4899">
     <meta name="turbo-cache-control" content="no-preview">
-    <title>@yield('title', 'Gym Tracker by Neil')</title>
+    <title>@yield('title', 'GYM Tracker by Coach Neil')</title>
 
     {{-- PWA --}}
     <link rel="manifest" href="/manifest.json">
@@ -35,7 +35,7 @@
     <header class="app-header" id="appHeader" data-turbo-permanent>
         <div class="brand">
             <div class="brand-icon"><i class="bi bi-heart-pulse-fill"></i></div>
-            <div>Gym Tracker<small>by Neil</small></div>
+            <div>GYM Tracker<small>by Coach Neil</small></div>
         </div>
         @php
             // $waState: true = aktif, false = tidak aktif, null = belum dicek (dicek via AJAX di browser)

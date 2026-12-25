@@ -4,7 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="robots" content="noindex, nofollow">
-    <title>Profil Progres {{ $client->name }} - Gym Tracker by Neil</title>
+    <title>Profil Progres {{ $client->name }} - GYM Tracker by Coach Neil</title>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
     <style>
         :root { --accent: #db2777; --accent-dark: #be185d; --soft: #fdf2f8; --ink: #172034; --muted: #71809a; --green: #16a34a; }
@@ -55,7 +55,7 @@
 </head>
 <body class="{{ $client->gender === 'Pria' ? 'theme-navy' : '' }}">
 <div class="wrap">
-    <div class="brand">GYM TRACKER <b>by Neil</b></div>
+    <div class="brand">GYM TRACKER <b>by Coach Neil</b></div>
 
     <div class="hero">
         <div class="halo">Halo, ini progres latihanmu {{ $client->gender === 'Pria' ? '💪' : '💖' }}</div>
@@ -208,7 +208,7 @@
         @endif
     @endif
 
-    <div class="footer">Simpan link ini ya, progresmu selalu terbarui di sini ✨<br>_- Gym Tracker by Neil_</div>
+    <div class="footer">Simpan link ini ya, progresmu selalu terbarui di sini ✨<br>_- GYM Tracker by Coach Neil_</div>
 </div>
 </body>
 </html>
