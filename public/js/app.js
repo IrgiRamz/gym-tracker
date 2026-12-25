@@ -95,7 +95,7 @@
     function setActiveNav(href) {
         let path;
         try { path = new URL(href, location.origin).pathname; } catch (e) { return; }
-        const key = path.startsWith('/klien') ? 'klien' : path.startsWith('/alat') ? 'alat' : (path === '/' || path.startsWith('/kalender')) ? 'kalender' : null;
+        const key = path.startsWith('/klien') ? 'klien' : path.startsWith('/alat') ? 'alat' : path.startsWith('/laporan') ? 'laporan' : (path === '/' || path.startsWith('/kalender')) ? 'kalender' : null;
         if (!key) return;
         document.querySelectorAll('.bottom-nav a').forEach(a => a.classList.toggle('active', a.dataset.nav === key));
     }
