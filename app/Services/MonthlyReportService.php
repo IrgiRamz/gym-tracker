@@ -116,6 +116,7 @@ class MonthlyReportService
         $text('Laporan Bulanan Personal Training', 20, true);
         $y -= 4;
         $text('Periode: ' . $d['label'] . (! empty($d['includes_november']) ? ' (termasuk sesi November 2026)' : ''), 12, false, $gray);
+        $text('Personal Trainer: Coach Neil', 12, false, $gray);
         $y -= 2;
         $line(48, 547, 1.6);
         $y -= 16;
