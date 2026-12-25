@@ -100,18 +100,20 @@ class MonthlyReportService
         };
 
         $text('GYM TRACKER by Neil', 11, true, $gray);
+        $y -= 10;
         $text('Laporan Bulanan Personal Training', 20, true);
+        $y -= 4;
         $text('Periode: ' . $d['label'], 12, false, $gray);
         $y -= 2;
         $line(48, 547, 1.6);
         $y -= 16;
 
-        $jam = number_format($d['total_minutes'] / 60, 1, ',', '.');
+        $jam = (int) round($d['total_minutes'] / 60);
         $text('Ringkasan', 13, true);
         $rows = [
             ['Total sesi selesai', $d['total_sessions'] . ' sesi'],
             ['Klien yang latihan', $d['total_clients'] . ' orang'],
-            ['Total waktu mengajar', number_format($d['total_minutes'], 0, ',', '.') . ' menit (' . $jam . ' jam)'],
+            ['Total waktu mengajar', $jam . ' jam'],
             ['Sesi trial', $d['trial_sessions'] . ' sesi'],
             ['Klien baru bulan ini', $d['new_clients'] . ' orang'],
         ];

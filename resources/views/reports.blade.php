@@ -15,7 +15,7 @@
     <div class="row text-center g-2">
         <div class="col-4"><div class="stat"><b>{{ $data['total_sessions'] }}</b><span>Total sesi</span></div></div>
         <div class="col-4"><div class="stat"><b>{{ $data['total_clients'] }}</b><span>Klien latihan</span></div></div>
-        <div class="col-4"><div class="stat"><b>{{ number_format($data['total_minutes'] / 60, 1, ',', '.') }} jam</b><span>Waktu ngajar</span></div></div>
+        <div class="col-4"><div class="stat"><b>{{ round($data['total_minutes'] / 60) }} jam</b><span>Waktu ngajar</span></div></div>
         <div class="col-4"><div class="stat"><b>{{ $data['trial_sessions'] }}</b><span>Sesi trial</span></div></div>
         <div class="col-4"><div class="stat"><b>{{ $data['new_clients'] }}</b><span>Klien baru</span></div></div>
         <div class="col-4"><div class="stat"><b>{{ number_format($data['total_minutes'], 0, ',', '.') }}</b><span>Total menit</span></div></div>
