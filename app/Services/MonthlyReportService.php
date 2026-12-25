@@ -120,7 +120,7 @@ class MonthlyReportService
         $line(48, 547, 1.6);
         $y -= 16;
 
-        $jam = (int) round($d['total_minutes'] / 60);
+        $jam = $d['total_sessions']; // sistem atasan: 1 sesi dihitung 1 jam
         $text('Ringkasan', 13, true);
         $rows = [
             ['Total sesi selesai', $d['total_sessions'] . ' sesi'],
