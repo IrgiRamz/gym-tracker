@@ -78,51 +78,107 @@ class MonthlyReportService
         return $results;
     }
 
-    /** PDF A4 sederhana: kop, ringkasan, tabel per klien. */
+    /** PDF A4 hitam putih profesional: kop, ringkasan, tabel bergaris. */
     public function pdf(array $d): string
     {
+        $black = [0, 0, 0];
+        $gray = [0.35, 0.35, 0.35];
         $pages = [];
-        $lines = [];
-        $y = 780;
-        $add = function (string $text, int $size = 11, bool $bold = false, array $rgb = [0.09, 0.13, 0.21], int $x = 48) use (&$lines, &$y, &$pages) {
-            if ($y < 64) {
-                $pages[] = $lines;
-                $lines = [];
-                $y = 780;
-            }
-            $lines[] = [$text, $size, $bold, $rgb, $x, $y];
+        $ops = [];
+        $y = 792;
+        $text = function (string $t, int $size = 11, bool $bold = false, array $rgb = [0, 0, 0], int $x = 48) use (&$ops, &$y) {
+            $ops[] = ['text', $t, $size, $bold, $rgb, $x, $y];
             $y -= $size + 7;
         };
+        $line = function (int $x1, int $x2, float $w = 0.7, array $rgb = [0, 0, 0]) use (&$ops, &$y) {
+            $ops[] = ['line', $x1, $y, $x2, $y, $w, $rgb];
+        };
+        $newPage = function () use (&$pages, &$ops, &$y) {
+            $pages[] = $ops;
+            $ops = [];
+            $y = 792;
+        };
 
-        $add('GYM TRACKER by Neil', 13, true, [0.86, 0.15, 0.47]);
-        $add('Laporan Bulanan Personal Training', 20, true);
-        $add('Periode: ' . $d['label'], 12, false, [0.45, 0.50, 0.60]);
-        $y -= 8;
+        $text('GYM TRACKER by Neil', 11, true, $gray);
+        $text('Laporan Bulanan Personal Training', 20, true);
+        $text('Periode: ' . $d['label'], 12, false, $gray);
+        $y -= 2;
+        $line(48, 547, 1.6);
+        $y -= 16;
+
         $jam = number_format($d['total_minutes'] / 60, 1, ',', '.');
-        $add('Ringkasan', 13, true, [0.86, 0.15, 0.47]);
-        $add('Total sesi selesai: ' . $d['total_sessions'] . ' sesi');
-        $add('Klien yang latihan: ' . $d['total_clients'] . ' orang');
-        $add('Total waktu mengajar: ' . number_format($d['total_minutes'], 0, ',', '.') . ' menit (' . $jam . ' jam)');
-        $add('Sesi trial: ' . $d['trial_sessions'] . ' sesi');
-        $add('Klien baru bulan ini: ' . $d['new_clients'] . ' orang');
-        $y -= 8;
-        $add('Detail per Klien', 13, true, [0.86, 0.15, 0.47]);
-        $add(str_pad('Nama Klien', 34) . str_pad('Sesi', 8) . str_pad('Menit', 10) . str_pad('Sisa Paket', 13) . 'Sesi Terakhir', 10, true, [0.45, 0.50, 0.60]);
+        $text('Ringkasan', 13, true);
+        $rows = [
+            ['Total sesi selesai', $d['total_sessions'] . ' sesi'],
+            ['Klien yang latihan', $d['total_clients'] . ' orang'],
+            ['Total waktu mengajar', number_format($d['total_minutes'], 0, ',', '.') . ' menit (' . $jam . ' jam)'],
+            ['Sesi trial', $d['trial_sessions'] . ' sesi'],
+            ['Klien baru bulan ini', $d['new_clients'] . ' orang'],
+        ];
+        foreach ($rows as [$label, $value]) {
+            $ops[] = ['text', $label, 11, false, $black, 48, $y];
+            $ops[] = ['text', $value, 11, true, $black, 300, $y];
+            $y -= 18;
+        }
+        $y -= 10;
+
+        $text('Detail per Klien', 13, true);
+        $y -= 2;
+        // Kolom: Nama | Sesi | Menit | Sisa Paket | Sesi Terakhir
+        $cols = [48, 268, 318, 378, 448, 547];
+        $heads = ['Nama Klien', 'Sesi', 'Menit', 'Sisa Paket', 'Sesi Terakhir'];
+        $rowH = 21;
+        $drawHead = function () use (&$ops, &$y, $cols, $heads, $rowH) {
+            $ops[] = ['rect', $cols[0], $y - $rowH + 15, $cols[5] - $cols[0], $rowH, [0.92, 0.92, 0.92]];
+            foreach ($heads as $i => $h) {
+                $ops[] = ['text', $h, 10, true, [0, 0, 0], $cols[$i] + 7, $y];
+            }
+            $y -= $rowH;
+        };
+        $drawHead();
+        $tableTop = $y + $rowH + 15;
+        $rowTops = [$tableTop];
+        if ($d['per_client']->isEmpty()) {
+            $ops[] = ['text', 'Belum ada sesi selesai pada bulan ini.', 10, false, $gray, 55, $y];
+            $y -= $rowH;
+            $rowTops[] = $y + 15;
+        }
         foreach ($d['per_client'] as $c) {
-            $name = mb_strlen($c['name']) > 32 ? mb_substr($c['name'], 0, 32) : $c['name'];
+            if ($y < 90) {
+                // Tutup garis tabel halaman ini, lanjut halaman baru dengan kepala tabel lagi.
+                foreach ($rowTops as $ry) {
+                    $ops[] = ['line', $cols[0], $ry, $cols[5], $ry, 0.7, [0, 0, 0]];
+                }
+                foreach ($cols as $cx) {
+                    $ops[] = ['line', $cx, $tableTop, $cx, $y + 15, 0.7, [0, 0, 0]];
+                }
+                $newPage();
+                $drawHead();
+                $tableTop = $y + $rowH + 15;
+                $rowTops = [$tableTop];
+            }
+            $name = mb_strlen($c['name']) > 34 ? mb_substr($c['name'], 0, 34) : $c['name'];
             if ($c['is_trial']) {
                 $name .= ' (trial)';
             }
             $last = $c['last'] ? Carbon::parse($c['last'])->translatedFormat('d M Y') : '-';
-            $add(str_pad($name, 34) . str_pad((string) $c['sessions'], 8) . str_pad((string) $c['minutes'], 10)
-                . str_pad($c['remaining'] === null ? '-' : $c['remaining'] . 'x', 13) . $last, 10);
+            $vals = [$name, (string) $c['sessions'], (string) $c['minutes'],
+                $c['remaining'] === null ? '-' : $c['remaining'] . 'x', $last];
+            foreach ($vals as $i => $v) {
+                $ops[] = ['text', $v, 10, false, $black, $cols[$i] + 7, $y];
+            }
+            $y -= $rowH;
+            $rowTops[] = $y + 15;
         }
-        if ($d['per_client']->isEmpty()) {
-            $add('Belum ada sesi selesai pada bulan ini.', 10, false, [0.45, 0.50, 0.60]);
+        foreach ($rowTops as $ry) {
+            $ops[] = ['line', $cols[0], $ry, $cols[5], $ry, 0.7, [0, 0, 0]];
         }
-        $y -= 10;
-        $add('Dibuat otomatis oleh Gym Tracker by Neil, ' . now()->translatedFormat('d F Y') . '.', 9, false, [0.45, 0.50, 0.60]);
-        $pages[] = $lines;
+        foreach ($cols as $cx) {
+            $ops[] = ['line', $cx, $tableTop, $cx, $y + 15, 0.7, [0, 0, 0]];
+        }
+        $y -= 16;
+        $text('Dibuat otomatis oleh Gym Tracker by Neil, ' . now()->translatedFormat('d F Y') . '.', 9, false, $gray);
+        $pages[] = $ops;
 
         return $this->buildPdf($pages);
     }
@@ -135,11 +191,22 @@ class MonthlyReportService
         $contentIds = [];
         foreach ($pages as $lines) {
             $stream = '';
-            foreach ($lines as [$text, $size, $bold, $rgb, $x, $y]) {
-                $font = $bold ? 'F2' : 'F1';
-                $esc = str_replace(['\\', '(', ')'], ['\\\\', '\\(', '\\)'], $this->toLatin1($text));
-                $stream .= sprintf("BT /%s %d Tf %.2f %.2f %.2f rg %d %d Td (%s) Tj ET\n",
-                    $font, $size, $rgb[0], $rgb[1], $rgb[2], $x, $y, $esc);
+            foreach ($lines as $op) {
+                if ($op[0] === 'line') {
+                    [, $x1, $y1, $x2, $y2, $w, $rgb] = $op;
+                    $stream .= sprintf("%.2f %.2f %.2f RG %.1f w %d %d m %d %d l S\n",
+                        $rgb[0], $rgb[1], $rgb[2], $w, $x1, $y1, $x2, $y2);
+                } elseif ($op[0] === 'rect') {
+                    [, $x, $y, $w, $h, $rgb] = $op;
+                    $stream .= sprintf("%.2f %.2f %.2f rg %d %d %d %d re f\n",
+                        $rgb[0], $rgb[1], $rgb[2], $x, $y, $w, $h);
+                } else {
+                    [, $text, $size, $bold, $rgb, $x, $y] = $op;
+                    $font = $bold ? 'F2' : 'F1';
+                    $esc = str_replace(['\\', '(', ')'], ['\\\\', '\\(', '\\)'], $this->toLatin1($text));
+                    $stream .= sprintf("BT /%s %d Tf %.2f %.2f %.2f rg %d %d Td (%s) Tj ET\n",
+                        $font, $size, $rgb[0], $rgb[1], $rgb[2], $x, $y, $esc);
+                }
             }
             $contentIds[] = $nextId;
             $objects[$nextId++] = "<< /Length " . strlen($stream) . " >>\nstream\n" . $stream . "endstream";
