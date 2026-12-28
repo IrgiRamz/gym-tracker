@@ -170,6 +170,7 @@ class GowaWhatsappService
             $lines[] = $schedule->coach_note;
         }
         $max = $client->daily_protein_max ?: $client->daily_protein_target;
+        if ($max) {
         $lines[] = '';
         $lines[] = '*Pengingat Nutrisi* 🥗';
         if ($client->daily_protein_min && $client->daily_protein_max) {
@@ -179,6 +180,7 @@ class GowaWhatsappService
             $lines[] = "Target protein harian kakak: *{$max} g*.";
         }
         $lines[] = 'Setelah latihan, yuk makan dalam 1-2 jam: ' . Client::proteinFoodHint((int) round($max * 0.3)) . '.';
+        }
         $saran = $this->weeklyAdvice($client);
         if ($saran !== null) {
             $lines[] = '';

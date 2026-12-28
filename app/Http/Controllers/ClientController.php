@@ -38,8 +38,8 @@ class ClientController extends Controller
             'name' => ['required', 'string', 'max:100'],
             'phone' => ['required', 'string', 'regex:/^[0-9+\s-]{9,18}$/'],
             'gender' => ['required', Rule::in(['Wanita', 'Pria'])],
-            'age' => ['required', 'integer', 'min:5', 'max:100'],
-            'weight_kg' => ['required', 'numeric', 'min:20', 'max:300'],
+            'age' => ['nullable', 'integer', 'min:5', 'max:100'],
+            'weight_kg' => ['nullable', 'numeric', 'min:20', 'max:300'],
             'height_cm' => ['nullable', 'integer', 'min:100', 'max:230'],
             'waist_cm' => ['nullable', 'integer', 'min:40', 'max:250'],
             'goal' => ['required', Rule::in(Client::GOALS)],
@@ -78,9 +78,15 @@ class ClientController extends Controller
     private function withProtein(array $data): array
     {
         $data['body_focus'] = Client::normalizeFocus($data['body_focus']);
-        [$data['daily_protein_min'], $data['daily_protein_max']] = Client::calcProteinRange(
-            (float) $data['weight_kg'], $data['goal'], $data['gender'], (int) $data['pt_frequency_per_week'], $data['activity_level']
-        );
+        if (! empty($data['weight_kg'])) {
+            [$data['daily_protein_min'], $data['daily_protein_max']] = Client::calcProteinRange(
+                (float) $data['weight_kg'], $data['goal'], $data['gender'], (int) $data['pt_frequency_per_week'], $data['activity_level']
+            );
+        } else {
+            // Berat belum diisi (diisi pas ketemu): protein menyusul setelah BB masuk.
+            $data['daily_protein_min'] = 0;
+            $data['daily_protein_max'] = 0;
+        }
         $data['daily_protein_target'] = $data['daily_protein_max']; // kolom lama = target optimal
         return $data;
     }
@@ -93,7 +99,9 @@ class ClientController extends Controller
 
         $client = DB::transaction(function () use ($data, $result) {
             $client = Client::create($data);
-            $client->weightLogs()->create(['weight_kg' => $data['weight_kg'], 'recorded_at' => now()->toDateString()]);
+            if (! empty($data['weight_kg'])) {
+                $client->weightLogs()->create(['weight_kg' => $data['weight_kg'], 'recorded_at' => now()->toDateString()]);
+            }
             foreach ($result['programs'] as $p) {
                 $client->programs()->create([
                     'cycle_number' => 1,
@@ -123,12 +131,12 @@ class ClientController extends Controller
         $result = $regenerate ? $ai->generate($data) : null;
 
         DB::transaction(function () use ($client, $data, $result) {
-            $oldWeight = (float) $client->weight_kg;
+            $oldWeight = $client->weight_kg !== null ? (float) $client->weight_kg : null;
             $client->update($data);
 
-            // Berat badan berubah -> catat di riwayat
-            if (abs($oldWeight - (float) $data['weight_kg']) >= 0.05) {
-                if (! $client->weightLogs()->exists()) {
+            // Berat badan baru diisi / berubah -> catat di riwayat
+            if (! empty($data['weight_kg']) && ($oldWeight === null || abs($oldWeight - (float) $data['weight_kg']) >= 0.05)) {
+                if ($oldWeight !== null && ! $client->weightLogs()->exists()) {
                     $client->weightLogs()->create(['weight_kg' => $oldWeight, 'recorded_at' => $client->created_at->toDateString()]);
                 }
                 $client->weightLogs()->create(['weight_kg' => $data['weight_kg'], 'recorded_at' => now()->toDateString()]);

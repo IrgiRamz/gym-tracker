@@ -218,7 +218,7 @@ class AiWorkoutService
 
         $user = sprintf(
             'Klien: %s, gender %s, umur %s tahun, berat %s kg, tinggi %s cm. Tujuan: %s. Fokus bagian tubuh (%d area): %s. Frekuensi PT: %dx/minggu. Catatan: %s',
-            $client['name'], $client['gender'], $client['age'] ?? '-', $client['weight_kg'], $client['height_cm'] ?? '-',
+            $client['name'], $client['gender'], $client['age'] ?? '-', $client['weight_kg'] ?? '-', $client['height_cm'] ?? '-',
             $client['goal'] . (filled($client['goal_note']) ? ' — ' . $client['goal_note'] : ''),
             count($focus), implode(', ', $focus), $freq, $client['notes'] ?? '-'
         );
@@ -604,7 +604,7 @@ class AiWorkoutService
             . 'Gerakan bodyweight/tanpa alat DILARANG. Pemanasan BUKAN gerakan. target_kg berupa angka perkiraan beban alat, konservatif sesuai profil klien.';
         $user = sprintf(
             'Klien: %s, gender %s, umur %s tahun, berat %s kg. Gerakan yang diganti: %s (alat: %s). Buat gerakan LAIN yang melatih otot yang sama (area: %s); harus gerakan yang benar-benar berbeda, bukan gerakan yang sama dengan nama lain. Jangan pakai gerakan ini: %s.',
-            $client->name, $client->gender, $client->age ?? '-', $client->weight_kg,
+            $client->name, $client->gender, $client->age ?? '-', $client->weight_kg ?? '-',
             $current['name'] ?? '-', $current['equipment'] ?? '-', $area, implode(', ', $avoid)
         );
 
@@ -1281,7 +1281,7 @@ class AiWorkoutService
             . 'Gerakan bodyweight/tanpa alat DILARANG. Pemanasan BUKAN gerakan. target_kg berupa angka perkiraan beban alat, konservatif sesuai profil klien.';
         $user = sprintf(
             'Klien: %s, gender %s, umur %s tahun, berat %s kg. Buat SATU gerakan latihan yang melatih area otot: %s. Jangan pakai gerakan ini: %s.',
-            $client->name, $client->gender, $client->age ?? '-', $client->weight_kg,
+            $client->name, $client->gender, $client->age ?? '-', $client->weight_kg ?? '-',
             $area, $avoid ? implode(', ', $avoid) : '-'
         );
 

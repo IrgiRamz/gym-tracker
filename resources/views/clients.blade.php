@@ -55,11 +55,11 @@
                 <div class="col-4"><div class="stat"><b>{{ $c->remaining_sessions }}</b><span>Sisa sesi</span></div></div>
                 @php
                     $first = $c->weightLogs->first();
-                    $diff = $first ? round($c->weight_kg - $first->weight_kg, 1) : 0;
+                    $diff = ($first && $c->weight_kg !== null) ? round($c->weight_kg - $first->weight_kg, 1) : 0;
                 @endphp
-                <div class="col-4"><div class="stat"><b>{{ rtrim(rtrim(number_format($c->weight_kg, 1), '0'), '.') }} kg</b>
+                <div class="col-4"><div class="stat"><b>{{ $c->weight_kg !== null ? rtrim(rtrim(number_format($c->weight_kg, 1), '0'), '.') . ' kg' : 'belum diisi' }}</b>
                     <span>Berat @if($diff != 0)<b class="d-inline" style="font-size:.68rem;color:{{ $diff < 0 ? '#16a34a' : '#db2777' }}">({{ $diff > 0 ? '+' : '' }}{{ rtrim(rtrim(number_format($diff, 1), '0'), '.') }})</b>@endif</span></div></div>
-                <div class="col-4"><div class="stat"><b style="font-size:.9rem">{{ $c->daily_protein_min && $c->daily_protein_max ? $c->daily_protein_min . '–' . $c->daily_protein_max : $c->daily_protein_target }} g</b><span>Protein/hari</span></div></div>
+                <div class="col-4"><div class="stat"><b style="font-size:.9rem">{{ $c->daily_protein_min && $c->daily_protein_max ? $c->daily_protein_min . '–' . $c->daily_protein_max . ' g' : '-' }}</b><span>Protein/hari</span></div></div>
             </div>
             @if($c->notes)<div class="small text-secondary mb-2">📝 {{ $c->notes }}</div>@endif
             <div class="client-actions">
@@ -72,7 +72,7 @@
             </div>
             <div class="d-flex flex-wrap gap-2 mt-2">
                 <button type="button" class="btn btn-soft btn-sm flex-fill" title="Edit data klien" data-bs-toggle="modal" data-bs-target="#editModal"
-                    data-client="{{ json_encode(['id' => $c->id, 'name' => $c->name, 'phone' => $c->phone, 'gender' => $c->gender, 'age' => $c->age, 'weight_kg' => (float) $c->weight_kg, 'height_cm' => $c->height_cm, 'waist_cm' => $c->waist_cm, 'goal' => $c->goal, 'goal_note' => $c->goal_note, 'health_condition' => $c->health_condition, 'body_focus' => $c->body_focus ?? [], 'pt_frequency_per_week' => (int) $c->pt_frequency_per_week, 'activity_level' => $c->activity_level ?? 'Cukup Aktif', 'remaining_sessions' => (int) $c->remaining_sessions, 'is_trial' => (bool) $c->is_trial, 'notes' => $c->notes]) }}"><i class="bi bi-pencil-fill"></i> Edit Data</button>
+                    data-client="{{ json_encode(['id' => $c->id, 'name' => $c->name, 'phone' => $c->phone, 'gender' => $c->gender, 'age' => $c->age, 'weight_kg' => $c->weight_kg !== null ? (float) $c->weight_kg : null, 'height_cm' => $c->height_cm, 'waist_cm' => $c->waist_cm, 'goal' => $c->goal, 'goal_note' => $c->goal_note, 'health_condition' => $c->health_condition, 'body_focus' => $c->body_focus ?? [], 'pt_frequency_per_week' => (int) $c->pt_frequency_per_week, 'activity_level' => $c->activity_level ?? 'Cukup Aktif', 'remaining_sessions' => (int) $c->remaining_sessions, 'is_trial' => (bool) $c->is_trial, 'notes' => $c->notes]) }}"><i class="bi bi-pencil-fill"></i> Edit Data</button>
                 <form method="POST" action="{{ route('klien.destroy', $c) }}" data-confirm="Data {{ $c->name }} beserta seluruh jadwal dan programnya akan dihapus permanen." data-confirm-title="Hapus klien ini?">@csrf @method('DELETE')
                     <button class="btn btn-sm btn-outline-danger"><i class="bi bi-trash"></i> Hapus</button>
                 </form>
@@ -133,14 +133,14 @@
                             <input type="hidden" name="gender" value="Wanita">
                         </div></div>
                     <div class="row g-2">
-                        <div class="col-6"><label class="form-label">Berat (kg)</label>
-                            <input name="weight_kg" type="number" step="0.1" min="20" class="form-control" inputmode="decimal" required></div>
+                        <div class="col-6"><label class="form-label">Berat (kg) <small class="text-secondary fw-normal">opsional, isi pas ketemu</small></label>
+                            <input name="weight_kg" type="number" step="0.1" min="20" class="form-control" inputmode="decimal" placeholder="Boleh dikosongkan"></div>
                         <div class="col-6"><label class="form-label">Tinggi (cm) <small class="text-secondary fw-normal">opsional</small></label>
                             <input name="height_cm" type="number" class="form-control" inputmode="numeric"></div>
                     </div>
                     <div class="row g-2 mt-3">
-                        <div class="col-6"><label class="form-label">Umur (tahun)</label>
-                            <input name="age" type="number" min="5" max="100" class="form-control" inputmode="numeric" placeholder="Contoh: 25" required></div>
+                        <div class="col-6"><label class="form-label">Umur (tahun) <small class="text-secondary fw-normal">opsional</small></label>
+                            <input name="age" type="number" min="5" max="100" class="form-control" inputmode="numeric" placeholder="Contoh: 25"></div>
                         <div class="col-6"><label class="form-label">Lingkar perut (cm) <small class="text-secondary fw-normal">opsional</small></label>
                             <input name="waist_cm" type="number" min="40" max="250" class="form-control" inputmode="numeric" placeholder="Boleh dikosongkan"></div>
                     </div>
@@ -235,14 +235,14 @@
                         <input type="hidden" name="gender" value="Wanita">
                     </div></div>
                 <div class="row g-2 mb-3">
-                    <div class="col-6"><label class="form-label">Berat (kg)</label>
-                        <input name="weight_kg" type="number" step="0.1" min="20" class="form-control" inputmode="decimal" required></div>
+                    <div class="col-6"><label class="form-label">Berat (kg) <small class="text-secondary fw-normal">opsional, isi pas ketemu</small></label>
+                        <input name="weight_kg" type="number" step="0.1" min="20" class="form-control" inputmode="decimal" placeholder="Boleh dikosongkan"></div>
                     <div class="col-6"><label class="form-label">Tinggi (cm) <small class="text-secondary fw-normal">opsional</small></label>
                         <input name="height_cm" type="number" class="form-control" inputmode="numeric"></div>
                 </div>
                 <div class="row g-2 mb-3">
-                    <div class="col-6"><label class="form-label">Umur (tahun)</label>
-                        <input name="age" type="number" min="5" max="100" class="form-control" inputmode="numeric" placeholder="Contoh: 25" required></div>
+                    <div class="col-6"><label class="form-label">Umur (tahun) <small class="text-secondary fw-normal">opsional</small></label>
+                        <input name="age" type="number" min="5" max="100" class="form-control" inputmode="numeric" placeholder="Contoh: 25"></div>
                     <div class="col-6"><label class="form-label">Lingkar perut (cm) <small class="text-secondary fw-normal">opsional</small></label>
                         <input name="waist_cm" type="number" min="40" max="250" class="form-control" inputmode="numeric" placeholder="Boleh dikosongkan"></div>
                 </div>
