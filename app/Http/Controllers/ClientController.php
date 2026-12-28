@@ -34,6 +34,12 @@ class ClientController extends Controller
     /** Aturan validasi yang sama untuk tambah & edit klien. */
     private function validateClient(Request $request): array
     {
+        // Kolom opsional yang dikosongkan harus jadi null, bukan string kosong.
+        foreach (['age', 'weight_kg', 'height_cm', 'waist_cm'] as $field) {
+            if ($request->input($field) === '') {
+                $request->merge([$field => null]);
+            }
+        }
         return $request->validate([
             'name' => ['required', 'string', 'max:100'],
             'phone' => ['required', 'string', 'regex:/^[0-9+\s-]{9,18}$/'],
