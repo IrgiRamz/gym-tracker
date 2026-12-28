@@ -191,7 +191,7 @@ class ClientController extends Controller
         ]);
 
         DB::transaction(function () use ($client, $data) {
-            if (! $client->weightLogs()->exists()) {
+            if ($client->weight_kg !== null && ! $client->weightLogs()->exists()) {
                 // Klien lama tanpa riwayat: simpan berat awal sebagai titik awal
                 $client->weightLogs()->create(['weight_kg' => $client->weight_kg, 'recorded_at' => $client->created_at->toDateString()]);
             }
