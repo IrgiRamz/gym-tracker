@@ -61,6 +61,18 @@
                     <span>Berat @if($diff != 0)<b class="d-inline" style="font-size:.68rem;color:{{ $diff < 0 ? '#16a34a' : '#db2777' }}">({{ $diff > 0 ? '+' : '' }}{{ rtrim(rtrim(number_format($diff, 1), '0'), '.') }})</b>@endif</span></div></div>
                 <div class="col-4"><div class="stat"><b style="font-size:.9rem">{{ $c->daily_protein_min && $c->daily_protein_max ? $c->daily_protein_min . '–' . $c->daily_protein_max . ' g' : '-' }}</b><span>Protein/hari</span></div></div>
             </div>
+            @if($pace = $c->packagePace())
+            <div class="soft-card small mb-3">
+                📦 Paket {{ $pace['total'] }} sesi / {{ $pace['months'] }} bulan, target selesai <b>{{ $pace['target_label'] }}</b>.
+                @if($pace['overdue'])
+                    <span class="text-warning fw-bold">Sudah lewat target, sesi tetap bisa dipakai (tidak hangus).</span>
+                @else
+                    Waktu tersisa <b>{{ $pace['months_left'] }} bulan</b>, rekomendasi minimal <b>{{ $pace['recommended'] }} sesi/bulan</b> biar habis tepat waktu.
+                    Bulan ini sudah {{ $pace['done_this_month'] }} sesi.
+                    @if($pace['behind'])<span class="text-warning fw-bold">Agak tertinggal dari ritme, yuk kejar jadwalnya.</span>@endif
+                @endif
+            </div>
+            @endif
             @if($c->notes)<div class="small text-secondary mb-2">📝 {{ $c->notes }}</div>@endif
             <div class="client-actions">
                 <button class="btn btn-soft btn-sm" data-bs-toggle="modal" data-bs-target="#programModal" data-client="{{ json_encode(['id' => $c->id, 'name' => $c->name, 'programs' => $c->activePrograms]) }}"><i class="bi bi-list-check"></i> Lihat Program</button>
@@ -72,7 +84,7 @@
             </div>
             <div class="d-flex flex-wrap gap-2 mt-2">
                 <button type="button" class="btn btn-soft btn-sm flex-fill" title="Edit data klien" data-bs-toggle="modal" data-bs-target="#editModal"
-                    data-client="{{ json_encode(['id' => $c->id, 'name' => $c->name, 'phone' => $c->phone, 'gender' => $c->gender, 'age' => $c->age, 'weight_kg' => $c->weight_kg !== null ? (float) $c->weight_kg : null, 'height_cm' => $c->height_cm, 'waist_cm' => $c->waist_cm, 'goal' => $c->goal, 'goal_note' => $c->goal_note, 'health_condition' => $c->health_condition, 'body_focus' => $c->body_focus ?? [], 'pt_frequency_per_week' => (int) $c->pt_frequency_per_week, 'activity_level' => $c->activity_level ?? 'Cukup Aktif', 'remaining_sessions' => (int) $c->remaining_sessions, 'is_trial' => (bool) $c->is_trial, 'notes' => $c->notes]) }}"><i class="bi bi-pencil-fill"></i> Edit Data</button>
+                    data-client="{{ json_encode(['id' => $c->id, 'name' => $c->name, 'phone' => $c->phone, 'gender' => $c->gender, 'age' => $c->age, 'weight_kg' => $c->weight_kg !== null ? (float) $c->weight_kg : null, 'height_cm' => $c->height_cm, 'waist_cm' => $c->waist_cm, 'goal' => $c->goal, 'goal_note' => $c->goal_note, 'health_condition' => $c->health_condition, 'body_focus' => $c->body_focus ?? [], 'pt_frequency_per_week' => (int) $c->pt_frequency_per_week, 'activity_level' => $c->activity_level ?? 'Cukup Aktif', 'remaining_sessions' => (int) $c->remaining_sessions, 'package_months' => $c->package_months, 'is_trial' => (bool) $c->is_trial, 'notes' => $c->notes]) }}"><i class="bi bi-pencil-fill"></i> Edit Data</button>
                 <form method="POST" action="{{ route('klien.destroy', $c) }}" data-confirm="Data {{ $c->name }} beserta seluruh jadwal dan programnya akan dihapus permanen." data-confirm-title="Hapus klien ini?">@csrf @method('DELETE')
                     <button class="btn btn-sm btn-outline-danger"><i class="bi bi-trash"></i> Hapus</button>
                 </form>
@@ -179,8 +191,13 @@
                             <input type="hidden" name="activity_level" value="Cukup Aktif">
                         </div>
                         <div class="form-text">Dipakai bersama frekuensi sesi untuk menentukan target protein.</div></div>
-                    <div class="mb-3"><label class="form-label">Paket sesi (jumlah)</label>
-                        <input name="remaining_sessions" type="number" min="0" value="3" class="form-control" inputmode="numeric" required></div>
+                    <div class="row g-2 mb-3">
+                        <div class="col-6"><label class="form-label">Paket sesi (jumlah)</label>
+                            <input name="remaining_sessions" type="number" min="0" value="3" class="form-control" inputmode="numeric" required></div>
+                        <div class="col-6"><label class="form-label">Durasi paket (bulan) <small class="text-secondary fw-normal">opsional</small></label>
+                            <input name="package_months" type="number" min="1" max="24" class="form-control" inputmode="numeric" placeholder="Contoh: 4"></div>
+                    </div>
+                    <div class="form-text mb-3">Contoh 26 sesi 4 bulan: aplikasi kasih rekomendasi minimal sesi per bulan biar habis tepat waktu. Sesi tidak hangus kalau lewat target.</div>
                     <div class="form-check form-switch mb-3">
                         <input class="form-check-input" type="checkbox" name="is_trial" value="1" id="wTrial">
                         <label class="form-check-label" for="wTrial"><b>Klien trial</b> <small class="text-secondary">(muncul di tab Trial; sesi habis, otomatis masuk Arsip)</small></label>
@@ -276,8 +293,12 @@
                         @foreach($activities as $a)<span class="chip" data-value="{{ $a }}">{{ $a }}</span>@endforeach
                         <input type="hidden" name="activity_level" value="Cukup Aktif">
                     </div></div>
-                <div class="mb-3"><label class="form-label">Sisa paket sesi</label>
-                    <input name="remaining_sessions" type="number" min="0" class="form-control" inputmode="numeric" required></div>
+                <div class="row g-2 mb-3">
+                    <div class="col-6"><label class="form-label">Sisa paket sesi</label>
+                        <input name="remaining_sessions" type="number" min="0" class="form-control" inputmode="numeric" required></div>
+                    <div class="col-6"><label class="form-label">Durasi paket (bulan) <small class="text-secondary fw-normal">opsional</small></label>
+                        <input name="package_months" type="number" min="1" max="24" class="form-control" inputmode="numeric" placeholder="Contoh: 4"></div>
+                </div>
                 <div class="form-check form-switch mb-3">
                     <input class="form-check-input" type="checkbox" name="is_trial" value="1" id="eTrial">
                     <label class="form-check-label" for="eTrial"><b>Klien trial</b> <small class="text-secondary">(sesi habis, otomatis masuk Arsip)</small></label>
@@ -399,7 +420,10 @@
         <form class="modal-content" method="POST" id="sessionForm">@csrf
             <div class="modal-header"><h5 class="modal-title fw-bold" id="sessionTitle">Tambah paket</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
             <div class="modal-body"><label class="form-label">Jumlah sesi ditambahkan</label>
-                <input type="number" name="sessions" min="1" value="1" class="form-control" required></div>
+                <input type="number" name="sessions" min="1" value="1" class="form-control mb-3" required>
+                <label class="form-label">Durasi paket baru (bulan) <small class="text-secondary fw-normal">opsional</small></label>
+                <input type="number" name="package_months" min="1" max="24" class="form-control" inputmode="numeric" placeholder="Contoh: 4">
+                <div class="form-text">Diisi kalau paket baru ada target bulannya, ritme dihitung mulai hari ini.</div></div>
             <div class="modal-footer"><button class="btn btn-pink w-100">Tambah</button></div>
         </form>
     </div>
@@ -640,7 +664,7 @@
         document.getElementById('editTitle').textContent = 'Edit ' + d.name + ' ✏️';
         f.name.value = d.name; f.phone.value = d.phone; f.age.value = d.age ?? ''; f.weight_kg.value = d.weight_kg;
         f.height_cm.value = d.height_cm ?? ''; f.waist_cm.value = d.waist_cm ?? ''; f.goal_note.value = d.goal_note ?? ''; if (f.health_condition) f.health_condition.value = d.health_condition ?? '';
-        f.remaining_sessions.value = d.remaining_sessions; f.notes.value = d.notes ?? '';
+        f.remaining_sessions.value = d.remaining_sessions; f.package_months.value = d.package_months ?? ''; f.notes.value = d.notes ?? '';
         f.is_trial.checked = !!d.is_trial;
         editForm.querySelectorAll('[data-chip-group]').forEach(g => {
             const val = String(d[g.dataset.chipGroup]);

@@ -35,7 +35,7 @@ class ClientController extends Controller
     private function validateClient(Request $request): array
     {
         // Kolom opsional yang dikosongkan harus jadi null, bukan string kosong.
-        foreach (['age', 'weight_kg', 'height_cm', 'waist_cm'] as $field) {
+        foreach (['age', 'weight_kg', 'height_cm', 'waist_cm', 'package_months'] as $field) {
             if ($request->input($field) === '') {
                 $request->merge([$field => null]);
             }
@@ -56,6 +56,7 @@ class ClientController extends Controller
             'pt_frequency_per_week' => ['required', Rule::in([1, 2, 3, 4, 5])],
             'activity_level' => ['required', Rule::in(array_keys(Client::ACTIVITIES))],
             'remaining_sessions' => ['required', 'integer', 'min:0', 'max:200'],
+            'package_months' => ['nullable', 'integer', 'min:1', 'max:24'],
             'is_trial' => ['nullable', 'boolean'],
             'notes' => ['nullable', 'string', 'max:1000'],
         ], [
@@ -101,6 +102,10 @@ class ClientController extends Controller
     {
         $data = $this->withProtein($this->validateClient($request));
         $data['is_trial'] = $request->boolean('is_trial');
+        if (! empty($data['package_months'])) {
+            $data['package_total_sessions'] = $data['remaining_sessions'];
+            $data['package_started_at'] = now('Asia/Jakarta')->toDateString();
+        }
         $result = $ai->generate($data);
 
         $client = DB::transaction(function () use ($data, $result) {
@@ -131,6 +136,11 @@ class ClientController extends Controller
     {
         $data = $this->withProtein($this->validateClient($request));
         $data['is_trial'] = $request->boolean('is_trial');
+        // Durasi paket baru/diubah: hitung ritme mulai hari ini dari sisa sesi sekarang.
+        if (! empty($data['package_months']) && ((int) $client->package_months !== (int) $data['package_months'] || ! $client->package_started_at)) {
+            $data['package_total_sessions'] = $data['remaining_sessions'];
+            $data['package_started_at'] = now('Asia/Jakarta')->toDateString();
+        }
         $regenerate = $request->boolean('regenerate');
 
         // Panggilan AI (bisa lambat) dilakukan sebelum transaksi database
@@ -257,8 +267,19 @@ class ClientController extends Controller
 
     public function addSessions(Request $request, Client $client)
     {
-        $n = $request->validate(['sessions' => ['required', 'integer', 'min:1', 'max:200']])['sessions'];
+        $v = $request->validate([
+            'sessions' => ['required', 'integer', 'min:1', 'max:200'],
+            'package_months' => ['nullable', 'integer', 'min:1', 'max:24'],
+        ]);
+        $n = $v['sessions'];
         $client->increment('remaining_sessions', $n);
+        if (! empty($v['package_months'])) {
+            $client->update([
+                'package_months' => $v['package_months'],
+                'package_total_sessions' => $client->remaining_sessions,
+                'package_started_at' => now('Asia/Jakarta')->toDateString(),
+            ]);
+        }
         return back()->with('success', "Paket sesi {$client->name} ditambah {$n}x 💖");
     }
 

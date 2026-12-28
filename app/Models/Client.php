@@ -9,14 +9,14 @@ class Client extends Model
 {
     protected $fillable = [
         'name', 'phone', 'gender', 'age', 'weight_kg', 'height_cm', 'waist_cm', 'goal', 'goal_note', 'health_condition', 'body_focus',
-        'pt_frequency_per_week', 'activity_level', 'remaining_sessions', 'is_trial', 'archived_at',
+        'pt_frequency_per_week', 'activity_level', 'remaining_sessions', 'package_months', 'package_total_sessions', 'package_started_at', 'is_trial', 'archived_at',
         'daily_protein_min', 'daily_protein_max', 'daily_protein_target', 'notes',
     ];
 
     public const GOALS = ['Bentuk & Kencangkan', 'Turun Berat Badan', 'Naik Massa Otot', 'Bugar & Sehat', 'Persiapan Lari / Marathon'];
     public const FOCUSES = ['Bokong (Glutes)', 'Kaki & Paha', 'Dada (Chest)', 'Punggung (Back)', 'Lengan & Bahu', 'Perut & Pinggang', 'Seluruh Tubuh'];
 
-    protected $casts = ['body_focus' => 'array', 'is_trial' => 'boolean', 'archived_at' => 'datetime'];
+    protected $casts = ['body_focus' => 'array', 'is_trial' => 'boolean', 'archived_at' => 'datetime', 'package_started_at' => 'date'];
 
     /** Klien arsip: disembunyikan dari daftar aktif & pemilih jadwal, datanya tetap tersimpan. */
     public function isArchived(): bool
@@ -42,6 +42,43 @@ class Client extends Model
     public function profileUrl(): string
     {
         return url('/profile/' . $this->profileSlug());
+    }
+
+    /**
+     * Ritme paket berbatas bulan (sesi TIDAK hangus lewat target).
+     * Rekomendasi dinamis: sisa sesi dibagi sisa bulan.
+     */
+    public function packagePace(): ?array
+    {
+        if (! $this->package_months || ! $this->package_started_at || $this->remaining_sessions <= 0) {
+            return null;
+        }
+        $start = $this->package_started_at->copy()->startOfDay();
+        $target = $start->copy()->addMonths((int) $this->package_months);
+        $today = now('Asia/Jakarta')->startOfDay();
+        $total = (int) ($this->package_total_sessions ?: $this->remaining_sessions);
+        $done = max(0, $total - (int) $this->remaining_sessions);
+        $overdue = $today->gt($target);
+        $daysLeft = $overdue ? 0 : (int) $today->diffInDays($target);
+        $monthsLeft = $overdue ? 0 : max(1, (int) ceil($daysLeft / 30.44));
+        $recommended = (int) ceil($this->remaining_sessions / max(1, $monthsLeft));
+        $doneThisMonth = $this->schedules()->where('status', 'completed')
+            ->whereBetween('scheduled_date', [$today->copy()->startOfMonth()->toDateString(), $today->copy()->endOfMonth()->toDateString()])
+            ->count();
+        $span = max(1, $start->diffInDays($target));
+        $expected = $total * min(1, max(0, $start->diffInDays($today, false)) / $span);
+        return [
+            'months' => (int) $this->package_months,
+            'total' => $total,
+            'done' => $done,
+            'target_label' => $target->translatedFormat('d M Y'),
+            'months_left' => $monthsLeft,
+            'days_left' => $daysLeft,
+            'recommended' => $recommended,
+            'done_this_month' => $doneThisMonth,
+            'behind' => ! $overdue && $done < $expected - 1,
+            'overdue' => $overdue,
+        ];
     }
 
     /**
