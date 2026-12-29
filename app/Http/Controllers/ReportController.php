@@ -45,10 +45,13 @@ class ReportController extends Controller
 
     public function storeRecipient(Request $request)
     {
+        if ($request->filled('phone')) {
+            $request->merge(['phone' => \App\Models\Client::normalizePhone((string) $request->input('phone'))]);
+        }
         $data = $request->validate([
             'name' => ['required', 'string', 'max:80'],
-            'phone' => ['required', 'string', 'max:32'],
-        ]);
+            'phone' => ['required', 'string', 'regex:/^08[0-9]{7,13}$/'],
+        ], ['phone.regex' => 'Format nomor WhatsApp belum benar (contoh 0812xxxxxxx).']);
         ReportRecipient::create($data);
         return back()->with('success', 'Penerima laporan ditambahkan ✨');
     }

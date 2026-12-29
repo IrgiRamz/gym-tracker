@@ -40,9 +40,13 @@ class ClientController extends Controller
                 $request->merge([$field => null]);
             }
         }
+        // Nomor WA diseragamkan: +62/62/spasi/strip -> 08xxxxxxxxxx
+        if ($request->filled('phone')) {
+            $request->merge(['phone' => Client::normalizePhone((string) $request->input('phone'))]);
+        }
         return $request->validate([
             'name' => ['required', 'string', 'max:100'],
-            'phone' => ['required', 'string', 'regex:/^[0-9+\s-]{9,18}$/'],
+            'phone' => ['required', 'string', 'regex:/^08[0-9]{7,13}$/'],
             'gender' => ['required', Rule::in(['Wanita', 'Pria'])],
             'age' => ['nullable', 'integer', 'min:5', 'max:100'],
             'weight_kg' => ['nullable', 'numeric', 'min:20', 'max:300'],

@@ -18,6 +18,18 @@ class Client extends Model
 
     protected $casts = ['body_focus' => 'array', 'is_trial' => 'boolean', 'archived_at' => 'datetime', 'package_started_at' => 'date'];
 
+    /** Seragamkan nomor WA: +62/62/spasi/strip/titik -> 08xxxxxxxxxx. */
+    public static function normalizePhone(string $phone): string
+    {
+        $digits = preg_replace('/\D+/', '', $phone);
+        if (str_starts_with($digits, '62')) {
+            $digits = '0' . substr($digits, 2);
+        } elseif ($digits !== '' && ! str_starts_with($digits, '0')) {
+            $digits = '0' . $digits;
+        }
+        return $digits;
+    }
+
     /** Klien arsip: disembunyikan dari daftar aktif & pemilih jadwal, datanya tetap tersimpan. */
     public function isArchived(): bool
     {
