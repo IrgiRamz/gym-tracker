@@ -18,8 +18,12 @@ class EquipmentController extends Controller
         // Bagian Media Gerakan: semua nama gerakan yang dikenal (dari program aktif
         // + baris exercise_media), masing-masing dipasangkan medianya bila sudah ada.
         $mediaByKey = ExerciseMedia::all()->keyBy('name_key');
+        // Daftar Gerakan hanya menampilkan gerakan yang sudah punya gambar,
+        // supaya tidak numpuk nama ganda/varian program tanpa contoh visual.
         $exerciseRows = collect(ExerciseMedia::knownNames())
             ->map(fn ($name) => ['name' => $name, 'media' => $mediaByKey->get(ExerciseMedia::keyFor($name))])
+            ->filter(fn ($row) => $row['media'] && $row['media']->media_path)
+            ->values()
             ->all();
 
         return view('equipments', [
